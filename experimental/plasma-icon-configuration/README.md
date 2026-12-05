@@ -90,9 +90,15 @@ paths and administrator access cannot be requested by theme data.
 Interactive Save runs in a worker thread; image copying avoids a durable
 sync for each individual artwork file.
 
-Normal KDE icon-size and inheritance fallback remains unchanged. These
-controls change available artwork directories, not strict requested-size
-lookup policy. Unpatched desktops ignore the extra metadata and continue
+KDE normally searches all eligible PNG sizes before trying SVG. For example,
+a retained 64px action PNG can win over a selected 48px SVG. When an optional
+Actions directory is enabled, the generated theme embeds matching classic
+action PNGs in lossless SVG image wrappers at their original sizes. KDE can
+then choose by size. Transformed action directories use private lookup paths
+to avoid picking up PNGs from a same-ID system install. The source theme keeps
+its original PNGs. Places, status, and application directories retain their
+own lookup behavior. Disabling the optional action artwork restores the
+classic directories on the next Save. Unpatched desktops ignore the extra metadata and continue
 using the theme normally, without configuration controls.
 
 This is experimental support, not an upstream-approved or released Plasma

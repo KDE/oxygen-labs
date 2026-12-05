@@ -374,9 +374,10 @@ index 0000000..124c8fc
 +bool applyThemeConfiguration(const ThemeConfiguration &configuration, const QMap<QString, bool> &values, QString &error);
 diff --git a/kcms/icons/themeconfig.cpp b/kcms/icons/themeconfig.cpp
 new file mode 100644
+index 0000000..1a0dc82
 --- /dev/null
 +++ b/kcms/icons/themeconfig.cpp
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,512 @@
 +// SPDX-FileCopyrightText: 2026 Oxygen contributors
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +#include "themeconfig.h"
@@ -387,6 +388,7 @@ new file mode 100644
 +#include <QDirIterator>
 +#include <QFile>
 +#include <QFileInfo>
++#include <QImageReader>
 +#include <QJsonArray>
 +#include <QJsonDocument>
 +#include <QJsonObject>
@@ -463,6 +465,80 @@ new file mode 100644
 +    return input.error() == QFile::NoError && output.flush()
 +        && output.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
 +}
++// KIconTheme searches every size for a PNG before trying the same name as SVG.
++// Keep the original pixels at the remaining classic action sizes, but give
++// competing artwork a common lookup format so the requested size wins.
++bool prepareMixedActions(KConfig &index, const QString &stage, const QStringList &selected, const QStringList &active,
++                         QMap<QString, QString> &lookupDirs, qsizetype &total, QString &error)
++{
++    QSet<QString> vectorNames;
++    const auto isAction = [&index](const QString &dir) {
++        return KConfigGroup(&index, dir).readEntry("Context", QString()) == QLatin1String("Actions");
++    };
++    for (const auto &dir : selected) {
++        if (isAction(dir)) {
++            const QDir artwork(stage + QLatin1Char('/') + dir);
++            for (const auto &f : artwork.entryInfoList({QStringLiteral("*.svg"), QStringLiteral("*.svgz")}, QDir::Files)) {
++                vectorNames.insert(f.completeBaseName());
++            }
++        }
++    }
++    if (vectorNames.isEmpty()) {
++        return true;
++    }
++    for (const auto &dir : active) {
++        if (!isAction(dir) || lookupDirs.contains(dir)) {
++            continue;
++        }
++        const QDir artwork(stage + QLatin1Char('/') + dir);
++        bool changed = false;
++        for (const auto &f : artwork.entryInfoList({QStringLiteral("*.png")}, QDir::Files)) {
++            if (!vectorNames.contains(f.completeBaseName())) {
++                continue;
++            }
++            QFile png(f.absoluteFilePath());
++            const QSize size = QImageReader(f.absoluteFilePath(), "png").size();
++            if (!size.isValid() || !png.open(QIODevice::ReadOnly)) {
++                return fail(error, QStringLiteral("Cannot read action artwork: %1").arg(dir + QLatin1Char('/') + f.fileName()));
++            }
++            const QByteArray data = png.readAll();
++            if (data.size() != f.size()) {
++                return fail(error, QStringLiteral("Incomplete action artwork."));
++            }
++            png.close();
++            const auto width = QByteArray::number(size.width());
++            const auto height = QByteArray::number(size.height());
++            const QByteArray svg = QByteArrayLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"")
++                + width + "\" height=\"" + height + "\"><image width=\"" + width + "\" height=\"" + height
++                + "\" xlink:href=\"data:image/png;base64," + data.toBase64() + "\"/></svg>";
++            if ((total += svg.size() - data.size()) > 2LL * 1024 * 1024 * 1024) {
++                return fail(error, QStringLiteral("Theme copy exceeds safety limits."));
++            }
++            // Only the private stage is changed. Preserve the PNG's priority
++            // if the original directory also supplied alternate vector files.
++            QFile vector(artwork.filePath(f.completeBaseName() + QStringLiteral(".svg")));
++            const auto compressed = artwork.filePath(f.completeBaseName() + QStringLiteral(".svgz"));
++            if (!vector.open(QIODevice::WriteOnly | QIODevice::Truncate) || vector.write(svg) != svg.size() || !vector.flush()
++                || !png.remove() || (QFileInfo::exists(compressed) && !QFile::remove(compressed))) {
++                return fail(error, QStringLiteral("Cannot stage the classic action artwork."));
++            }
++            changed = true;
++        }
++        if (changed) {
++            // A system theme with the same ID can contribute files at the
++            // original directory path. Register a private lookup path instead.
++            const auto replacement = dir + QStringLiteral(".kde-configured");
++            if (index.hasGroup(replacement) || !QDir(stage).rename(dir, replacement)) {
++                return fail(error, QStringLiteral("Cannot isolate the configured action directory."));
++            }
++            KConfigGroup group(&index, replacement);
++            KConfigGroup(&index, dir).copyTo(&group);
++            lookupDirs.insert(dir, replacement);
++        }
++    }
++    return true;
++}
++
 +}
 +
 +QString configuredThemeId(const QString &source)
@@ -760,6 +836,14 @@ new file mode 100644
 +    {
 +        KConfig index(stage.path() + QStringLiteral("/index.theme"), KConfig::SimpleConfig);
 +        KConfigGroup theme(&index, QStringLiteral("Icon Theme"));
++        auto selected = theme.readEntry("X-KDE-OptionalDirectories", QStringList());
++        selected.removeIf(omitted);
++        auto active = theme.readEntry("Directories", QStringList()) + theme.readEntry("ScaledDirectories", QStringList());
++        active.removeIf(omitted);
++        QMap<QString, QString> lookupDirs;
++        if (!prepareMixedActions(index, stage.path(), selected, active, lookupDirs, total, error)) {
++            return false;
++        }
 +        for (const auto &key : {QStringLiteral("Directories"), QStringLiteral("ScaledDirectories")}) {
 +            auto directories = theme.readEntry(key, QStringList());
 +            if (key == QLatin1String("Directories")) {
@@ -767,11 +851,14 @@ new file mode 100644
 +                directories = theme.readEntry("X-KDE-OptionalDirectories", QStringList()) + directories;
 +            }
 +            directories.removeIf(omitted);
++            for (auto &dir : directories) {
++                dir = lookupDirs.value(dir, dir);
++            }
 +            theme.writeEntry(key, directories);
 +        }
 +        theme.deleteEntry("X-KDE-OptionalDirectories");
 +        for (const auto &group : index.groupList()) {
-+            if (omitted(group)) {
++            if (omitted(group) || lookupDirs.contains(group)) {
 +                index.deleteGroup(group);
 +            }
 +        }
@@ -1029,9 +1116,10 @@ index 0000000..556a752
 +set_tests_properties(themeconfigtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 diff --git a/kcms/icons/autotests/themeconfigtest.cpp b/kcms/icons/autotests/themeconfigtest.cpp
 new file mode 100644
+index 0000000..382a390
 --- /dev/null
 +++ b/kcms/icons/autotests/themeconfigtest.cpp
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,452 @@
 +// SPDX-FileCopyrightText: 2026 Oxygen contributors
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +#include "../themeconfig.h"
@@ -1042,6 +1130,7 @@ new file mode 100644
 +#include <QCryptographicHash>
 +#include <QDir>
 +#include <QFile>
++#include <QImage>
 +#include <QJsonArray>
 +#include <QJsonDocument>
 +#include <QJsonObject>
@@ -1181,6 +1270,38 @@ new file mode 100644
 +        // A declaration cannot quietly activate optional artwork by default.
 +        declaration(fixture());
 +        QVERIFY(!readThemeConfiguration(m_source->path(), configuration, error));
++    }
++    void testMixedActionFormats()
++    {
++        write(QStringLiteral("index.theme"),
++              "[Icon Theme]\nName=Fixture\nX-KDE-IconConfiguration=DeclarativeV1\nDirectories=base/32,places\n"
++              "X-KDE-OptionalDirectories=applets/32\n[base/32]\nSize=64\nType=Fixed\nContext=Actions\n"
++              "[applets/32]\nSize=48\nType=Fixed\nContext=Actions\n[places]\nSize=48\nType=Fixed\nContext=Places\n");
++        auto data = QJsonDocument(m_declaration).toJson();
++        data.replace("\"default\": true", "\"default\": false");
++        write(QStringLiteral("icon-settings.json"), data);
++        QVERIFY(QDir().mkpath(m_source->path() + QStringLiteral("/places")));
++        QImage png(64, 64, QImage::Format_ARGB32);
++        png.fill(Qt::red);
++        QVERIFY(png.save(m_source->path() + QStringLiteral("/base/32/back.png")));
++        QVERIFY(png.save(m_source->path() + QStringLiteral("/places/folder.png")));
++        const auto vector = QByteArrayLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\"><circle cx=\"24\" cy=\"24\" r=\"12\"/></svg>");
++        write(QStringLiteral("applets/32/back.svg"), vector);
++        write(QStringLiteral("applets/32/folder.svg"), vector);
++        ThemeConfiguration configuration;
++        QString error;
++        QVERIFY2(readThemeConfiguration(m_source->path(), configuration, error), qPrintable(error));
++        KIconTheme::forceThemeForTests(configuredThemeId(configuration.source));
++        for (const bool enabled : {true, false, true}) {
++            QVERIFY2(applyThemeConfiguration(configuration, {{QStringLiteral("symbolic"), enabled}}, error), qPrintable(error));
++            KIconTheme theme(configuredThemeId(configuration.source));
++            const auto large = theme.iconPathByName(QStringLiteral("back"), 64, KIconLoader::MatchBest);
++            QCOMPARE(QImage(large).convertToFormat(QImage::Format_ARGB32), png);
++            const auto small = theme.iconPathByName(QStringLiteral("back"), 48, KIconLoader::MatchBest);
++            QCOMPARE(small, enabled ? m_output + QStringLiteral("/applets/32/back.svg") : large);
++            QCOMPARE(theme.iconPathByName(QStringLiteral("folder"), 48, KIconLoader::MatchBest), m_output + QStringLiteral("/places/folder.png"));
++            QVERIFY(QFileInfo::exists(m_source->path() + QStringLiteral("/base/32/back.png")));
++        }
 +    }
 +    void testUserThemeKeepsIdentityAndOriginalArtwork()
 +    {
