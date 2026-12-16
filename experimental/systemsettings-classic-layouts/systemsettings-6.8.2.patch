@@ -153,7 +153,7 @@ index 414ce7cd..b00410e8 100644
  
  MenuItem *SidebarMode::rootItem() const
 diff --git a/app/main.cpp b/app/main.cpp
-index 5b1834d5..d8ce6636 100644
+index 5b1834d5..a8c41c53 100644
 --- a/app/main.cpp
 +++ b/app/main.cpp
 @@ -8,9 +8,13 @@
@@ -183,7 +183,7 @@ index 5b1834d5..d8ce6636 100644
      SidebarMode::ApplicationMode mode = SidebarMode::SystemSettings;
      if (executableName.endsWith(QLatin1String("kinfocenter"))) {
          binaryName = QStringLiteral("kinfocenter");
-@@ -50,6 +53,19 @@ int main(int argc, char *argv[])
+@@ -50,6 +53,16 @@ int main(int argc, char *argv[])
      QCoreApplication::setApplicationName(binaryName);
  
      QApplication application(argc, argv);
@@ -196,14 +196,11 @@ index 5b1834d5..d8ce6636 100644
 +            application.setProperty("KDE_COLOR_SCHEME_PATH", palette);
 +            QApplication::setPalette(KColorScheme::createApplicationPalette(KSharedConfig::openConfig(palette, KConfig::SimpleConfig)));
 +        }
-+        if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icons/oxygen/index.theme")).isEmpty()) {
-+            QIcon::setThemeName(QStringLiteral("oxygen"));
-+        }
 +    }
      // The ki18n application domain must be set before we make any i18n() calls.
      KLocalizedString::setApplicationDomain(QByteArrayLiteral("systemsettings"));
  
-@@ -68,18 +84,14 @@ int main(int argc, char *argv[])
+@@ -68,18 +81,14 @@ int main(int argc, char *argv[])
          application.setWindowIcon(QIcon::fromTheme(QStringLiteral("hwinfo")));
  
      } else {
@@ -225,7 +222,7 @@ index 5b1834d5..d8ce6636 100644
  
          application.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
      }
-@@ -147,7 +159,8 @@ int main(int argc, char *argv[])
+@@ -147,7 +156,8 @@ int main(int argc, char *argv[])
          return -1;
      }
  

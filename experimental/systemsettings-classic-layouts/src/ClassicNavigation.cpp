@@ -45,32 +45,10 @@ public:
 
     QVariant data(const QModelIndex &index, int role) const override
     {
-        switch (role) {
-        case Qt::FontRole:
-            if (m_controller->defaultsIndicatorsVisible() && index.data(MenuModel::DefaultIndicatorRole).toBool()) {
-                auto font = QApplication::font();
-                font.setBold(true);
-                return font;
-            }
-            break;
-        case Qt::DecorationRole: {
-            // Use the original Oxygen artwork where the Plasma 6 icon names
-            // would fall through to a different theme.
-            if (QIcon::themeName().compare(u"oxygen", Qt::CaseInsensitive) == 0) {
-                static const QHash<QString, QString> names{
-                    {u"preferences-desktop-theme-global"_s, u"preferences-desktop-theme"_s},
-                    {u"preferences-system-disks"_s, u"drive-harddisk"_s},
-                    {u"preferences-desktop-touchscreen"_s, u"input-tablet"_s},
-                };
-                const auto name = names.value(index.data(MenuModel::IconNameRole).toString());
-                if (!name.isEmpty() && QIcon::hasThemeIcon(name)) {
-                    return QIcon::fromTheme(name);
-                }
-            }
-            break;
-        }
-        default:
-            break;
+        if (role == Qt::FontRole && m_controller->defaultsIndicatorsVisible() && index.data(MenuModel::DefaultIndicatorRole).toBool()) {
+            auto font = QApplication::font();
+            font.setBold(true);
+            return font;
         }
         return QSortFilterProxyModel::data(index, role);
     }

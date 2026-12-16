@@ -56,11 +56,12 @@ pacman -Q bash coreutils diffutils git tar patch gettext gcc cmake ninja \
   kauth kcrash kitemviews kitemmodels kcmutils ki18n kio kservice \
   kiconthemes kwidgetsaddons kwindowsystem kxmlgui kdbusaddons kconfig \
   kguiaddons kirigami kjobwidgets krunner kcolorscheme \
-  systemsettings qqc2-desktop-style oxygen oxygen-icons
+  systemsettings qqc2-desktop-style oxygen
 ```
 
-The last two packages provide the Oxygen widget style, colour scheme and
-icons. To use the current desktop theme instead, run `./preview --system-style`.
+The `oxygen` package provides the Oxygen widget style and colour scheme.
+The preview uses your active Plasma icon theme in every layout. To use
+your desktop's widget style and colours too, run `./preview --system-style`.
 
 This project was built on Manjaro with GCC 16.2, Qt 6.12, KDE Frameworks 6.31
 and Plasma 6.8.2. The test desktop also has the Oxygen Labs window styling
@@ -108,6 +109,9 @@ binary and desktop launcher untouched.
 
 ## Verify the result
 
+- Compare the icons for Colors & Themes, Touchscreen and Disks & Cameras
+  in the overview and Classic Tree View with those in the regular sidebar.
+  They should follow your current Plasma icon theme.
 - Run `./preview kcm_spellchecking` and `./preview kcm_fonts` in turn.
   The window gradient should continue behind both titles. Lists and text
   fields keep their own backgrounds.

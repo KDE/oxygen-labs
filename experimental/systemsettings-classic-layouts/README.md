@@ -5,10 +5,13 @@ Settings layouts. It explores how the grouped icons and category tree from
 earlier KDE releases could work with today's Plasma 6 settings pages.
 
 The preview builds a separate copy of KDE System Settings 6.8.2. It starts
-in **Icon View**, with the Oxygen widget style, colours and icons. The five
+in **Icon View**, with the Oxygen widget style and colours. The five
 groups follow the [KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
 Choose **Classic Tree View** to keep categories visible as you browse, or
 **Sidebar View** to compare the same pages in Plasma 6's current layout.
+
+All three layouts use your desktop's current icon theme. The grid and tree
+use the same icon names as the installed Plasma 6 settings pages.
 
 Your installed System Settings stays in place. The preview loads your real
 settings modules, so **applying changes affects your desktop**.
@@ -16,7 +19,10 @@ settings modules, so **applying changes affects your desktop**.
 See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
 offline archive instructions and verification steps.
 
-![Oxygen overview with five groups of settings](oxygen-overview.png)
+![Classic overview with the Oxygen widget style and Breeze icons](oxygen-overview.png)
+
+The overview shows Breeze icons. The sidebar screenshot below shows Oxygen
+icons. Both use the same Oxygen widget style.
 
 ## Run the preview
 
@@ -86,4 +92,4 @@ layouts and shares Plasma's existing module loader and unsaved-change dialog.
 The shaded section headers adapt Rafael Fernández López's
 [original category drawer](https://invent.kde.org/plasma/systemsettings/-/blob/4aa040fa80b3835be2aeddf3de6320b8b63dcc67/icons/CategoryDrawer.cpp).
 The new code is licensed under GPL-2.0-or-later. Upstream files retain their
-own notices. Oxygen artwork comes from the installed icon theme.
+own notices. Icon artwork comes from the active desktop theme.
