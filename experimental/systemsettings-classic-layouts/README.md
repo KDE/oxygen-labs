@@ -19,10 +19,11 @@ settings modules, so **applying changes affects your desktop**.
 See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
 offline archive instructions and verification steps.
 
-![Classic overview with the Oxygen widget style and Breeze icons](oxygen-overview.png)
+![Icon View with five groups of settings, Breeze icons and an Oxygen title bar](oxygen-overview.png)
 
-The overview shows Breeze icons. The sidebar screenshot below shows Oxygen
-icons. Both use the same Oxygen widget style.
+All three screenshots show KWin's **Oxygen window decoration**, including
+the title bar, round buttons and blue glow. Icon View uses Breeze icons.
+Classic Tree View and Sidebar View use Oxygen icons.
 
 ## Run the preview
 
@@ -50,6 +51,8 @@ The preview remembers the choice in `[Main] ActiveView` in
 - In Classic Tree View, expand a branch to select a page while keeping the tree open.
 - In either classic layout, **Ctrl+F** focuses Search. Press **Enter** to open the
   first matching page. Search includes the keywords supplied by each module.
+
+![Classic Tree View with Text & Fonts expanded and the Fonts page open](oxygen-tree.png)
 
 ## Build and scope
 
@@ -80,7 +83,7 @@ This skips the classic controls and preserves your saved layout. See
 navigation with just the Oxygen patch. Restart any open preview after
 rebuilding. The installed System Settings keeps using its packaged code.
 
-![Touchscreen Gestures in KDE's regular sidebar with the Oxygen header fix](oxygen-sidebar.png)
+![Sidebar View with the Oxygen gradient across the title bar, Search and Touchscreen Gestures](oxygen-sidebar.png)
 
 ## Upstream history
 
