@@ -1,0 +1,83 @@
+# Classic System Settings for Plasma 6
+
+This experimental build of KDE System Settings 6.8.2 restores a choice of layouts.
+It opens in **Icon View** with the Oxygen widget style, colour scheme and icons.
+The five sections follow the [KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
+The pages themselves come from your installed Plasma 6 modules.
+
+See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
+offline archive instructions and verification steps.
+
+![Oxygen overview with five groups of settings](oxygen-overview.png)
+
+## Run the preview
+
+From this directory, run `./preview`. It builds a separate executable in
+`.preview/`. Look for **System Settings Preview** in its window title.
+The preview has its own application ID and can run alongside the installed
+System Settings. It does not install files or change the desktop theme.
+**The settings pages are live.**
+Applying changes inside a page can change your actual desktop settings.
+
+| Command | Effect |
+| --- | --- |
+| `./preview` | Start with Oxygen and the last selected layout |
+| `./preview --normal` | Use KDE's regular sidebar and desktop theme with the header fix for this run |
+| `./preview --system-style` | Use the desktop's current theme for this run |
+| `./preview kcm_spellchecking` | Check the Oxygen gradient behind a Qt Widgets page title |
+| `./preview kcm_fonts` | Go directly to the Fonts page |
+| `./preview --build-only` | Prepare the local build without launching it |
+
+Open **Configure** to choose Icon View, Classic Tree View or Sidebar View.
+In Sidebar View, the same choices appear in the menu beside Search.
+The preview remembers the choice in `[Main] ActiveView` in
+`$XDG_CONFIG_HOME/systemsettings-classic-layoutsrc`, normally under `~/.config`.
+
+- In Icon View, select an icon to open a page. For multi-page groups, use the
+  list on the left. **Overview** or **Alt+Home** returns to the grid.
+- In Classic Tree View, expand a branch to select a page while keeping the tree open.
+- In either classic layout, **Ctrl+F** focuses Search. Press **Enter** to open the
+  first matching page. Search includes the keywords supplied by each module.
+
+## Build and scope
+
+The launcher verifies the pinned KDE source, using the copy in the portable
+archive or fetching it on the first build from Git. Missing Oxygen components
+fall back to desktop defaults.
+
+Edit [the navigation code](src/ClassicNavigation.cpp) and
+[the integration patch](systemsettings-6.8.2.patch) here. The launcher
+assembles a disposable source tree and rebuilds changed files.
+The build uses installed category metadata. The mapping to five historic
+sections is an approximation for today's modules, with unknown groups placed
+in System Administration. A page may use its own Qt Quick styling or icons.
+Window borders and title bars remain under the control of the window manager.
+
+## Oxygen in regular System Settings
+
+The [Oxygen patch](systemsettings-oxygen-6.8.2.patch) also works on its own
+with KDE System Settings 6.8.2. It lets a styled window paint behind the
+Qt Widgets title and keeps the thin separator. The sidebar header extends
+under its divider and the intro page is transparent. Lists and text fields
+retain their own backgrounds.
+
+Run `./preview --normal kcm_spellchecking` to check the regular sidebar.
+This skips the classic controls and preserves your saved layout. See
+[BUILD.md](BUILD.md#build-only-the-oxygen-fix) to build the unmodified KDE
+navigation with just the Oxygen patch. Restart any open preview after
+rebuilding. The installed System Settings keeps using its packaged code.
+
+![Touchscreen Gestures in KDE's regular sidebar with the Oxygen header fix](oxygen-sidebar.png)
+
+## Upstream history
+
+Plasma 5.27 offered [Switch to Icon View and Switch to Sidebar View](https://invent.kde.org/plasma/systemsettings/-/blob/v5.27.12/app/SettingsBase.cpp#L150-164).
+KDE [removed the icon view and the view plugin loader](https://invent.kde.org/plasma/systemsettings/-/commit/bb728c6dd9d1748177b83650ad95b2b134a5452e)
+during Plasma 6 development. The [older tree view](https://invent.kde.org/plasma/systemsettings/-/commit/03892b3b0dc7b956cfc766f8d8091f0385a79d90)
+had depended on KHTML. This preview uses Qt 6 widgets for both classic
+layouts and shares Plasma's existing module loader and unsaved-change dialog.
+
+The shaded section headers adapt Rafael Fernández López's
+[original category drawer](https://invent.kde.org/plasma/systemsettings/-/blob/4aa040fa80b3835be2aeddf3de6320b8b63dcc67/icons/CategoryDrawer.cpp).
+The new code is licensed under GPL-2.0-or-later. Upstream files retain their
+own notices. Oxygen artwork comes from the installed icon theme.

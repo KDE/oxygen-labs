@@ -1,0 +1,250 @@
+diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
+index b197a739..513d504c 100644
+--- a/app/CMakeLists.txt
++++ b/app/CMakeLists.txt
+@@ -6,6 +6,8 @@ ki18n_wrap_ui(systemsettings externalModule.ui)
+ 
+ target_sources(systemsettings PRIVATE
+     main.cpp
++    ClassicNavigation.cpp
++    ClassicNavigation.h
+     SettingsBase.cpp
+     SettingsBase.h
+     SidebarMode.cpp
+diff --git a/app/SettingsBase.cpp b/app/SettingsBase.cpp
+index 0c5f0e06..8bec6255 100644
+--- a/app/SettingsBase.cpp
++++ b/app/SettingsBase.cpp
+@@ -25,6 +25,7 @@
+ #include <KAboutData>
+ #include <KActionCollection>
+ #include <KConfigGroup>
++#include <KSharedConfig>
+ #include <KDesktopFile>
+ #include <KFileUtils>
+ #include <KHelpMenu>
+@@ -63,7 +64,7 @@ SettingsBase::SettingsBase(SidebarMode::ApplicationMode mode, const QString &sta
+     // We can now launch the delayed loading safely
+     initApplication();
+     // Restore window size and position
+-    setAutoSaveSettings();
++    setAutoSaveSettings(KSharedConfig::openConfig(QStringLiteral("systemsettings-classic-layoutsrc"))->group(QStringLiteral("MainWindow")));
+ }
+ 
+ SettingsBase::~SettingsBase()
+@@ -97,7 +98,9 @@ void SettingsBase::initApplication()
+     auto source = m_mode == SidebarMode::InfoCenter ? MetaDataSource::KInfoCenter : MetaDataSource::SystemSettings;
+     pluginModules = findKCMsMetaData(source) << findExternalKCMModules(source);
+ 
+-    const QStringList dirs = QStandardPaths::locateAll(QStandardPaths::AppDataLocation, QStringLiteral("categories"), QStandardPaths::LocateDirectory);
++    // The preview has its own application ID, but uses KDE's installed categories.
++    const auto categoryPath = m_mode == SidebarMode::InfoCenter ? QStringLiteral("kinfocenter/categories") : QStringLiteral("systemsettings/categories");
++    const auto dirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, categoryPath, QStandardPaths::LocateDirectory);
+     categories = KFileUtils::findAllUniqueFiles(dirs, QStringList(QStringLiteral("*.desktop")));
+ 
+     rootModule = new MenuItem(true, nullptr);
+@@ -298,13 +301,21 @@ void SettingsBase::loadCurrentView()
+         reportGeneralBugAction->setVisible(false);
+     }
+     auto moduleView = view->moduleView();
+-    connect(moduleView, &ModuleView::moduleChanged, this, [this, moduleView, reportGeneralBugAction] {
++    const auto updateBugActions = [this, moduleView, reportGeneralBugAction] {
+         reportPageSpecificBugAction->setVisible(!moduleView->activeModuleMetadata().bugReportUrl().isEmpty());
+         if (reportGeneralBugAction) {
+             reportGeneralBugAction->setVisible(!reportPageSpecificBugAction->isVisible());
+         }
+-    });
+-
++    };
++    connect(view, &SidebarMode::viewChanged, this, updateBugActions);
++    updateBugActions();
++
++    // Give the classic overview room for ten columns on a typical desktop.
++    if (m_mode == SidebarMode::SystemSettings && moduleView->isHidden()) {
++        const auto available = QGuiApplication::primaryScreen()->availableSize() * 0.9;
++        const int em = fontMetrics().height();
++        resize(QSize(qMax(96, qRound(em * 5.5)) * 10 + 48, 390 + em * 20).boundedTo(available));
++    }
+     show();
+ }
+ 
+diff --git a/app/SidebarMode.cpp b/app/SidebarMode.cpp
+index 414ce7cd..b00410e8 100644
+--- a/app/SidebarMode.cpp
++++ b/app/SidebarMode.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "SidebarMode.h"
+ 
++#include "ClassicNavigation.h"
+ #include "MenuItem.h"
+ #include "MenuModel.h"
+ #include "MenuProxyModel.h"
+@@ -118,6 +119,8 @@ public:
+     SubcategoryModel *subCategoryModel = nullptr;
+     FocusHackWidget *mainWidget = nullptr;
+     QQuickWidget *placeHolderWidget = nullptr;
++    QVBoxLayout *windowLayout = nullptr;
++    ClassicNavigation *navigation = nullptr;
+     QHBoxLayout *mainLayout = nullptr;
+     MenuModel *model = nullptr;
+     MenuProxyModel *categorizedModel = nullptr;
+@@ -223,7 +226,11 @@ void SidebarMode::initEvent()
+     d->subCategoryModel = new SubcategoryModel(d->categorizedModel, this);
+     d->mainWidget = new FocusHackWidget();
+     d->mainWidget->installEventFilter(this);
+-    d->mainLayout = new QHBoxLayout(d->mainWidget);
++    d->windowLayout = new QVBoxLayout(d->mainWidget);
++    d->windowLayout->setContentsMargins(0, 0, 0, 0);
++    d->windowLayout->setSpacing(0);
++    d->mainLayout = new QHBoxLayout;
++    d->windowLayout->addLayout(d->mainLayout, 1);
+     d->mainLayout->setContentsMargins(0, 0, 0, 0);
+     d->mainLayout->setSpacing(0);
+     d->engine = std::make_shared<QQmlEngine>();
+@@ -271,6 +278,9 @@ void SidebarMode::showActionMenu(const QPoint &position)
+     // flag makes no difference anymore (Bug 385311)
+     menu->setAttribute(Qt::WA_TranslucentBackground);
+ 
++    if (d->navigation) {
++        d->navigation->addViewActions(menu);
++    }
+     const QStringList actionList{QStringLiteral("highlight_changes"),
+                                  QStringLiteral("show_irrelevant_modules"),
+                                  QStringLiteral("report_bug_in_current_module"),
+@@ -318,6 +328,9 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList
+     d->moduleView->closeModules();
+ 
+     d->moduleView->loadModule(activeModule, args);
++    if (d->navigation) {
++        d->navigation->pageOpened(d->categorizedModel->mapFromSource(d->model->indexForItem(mi)));
++    }
+ 
+     if (activeModule.model() == d->categorizedModel) {
+         const int newCategoryRow = activeModule.row();
+@@ -638,7 +651,15 @@ void SidebarMode::initWidget()
+ 
+     d->mainLayout->addWidget(d->quickWidget);
+     d->moduleView->hide();
+-    d->mainLayout->addWidget(d->moduleView);
++    d->mainLayout->addWidget(d->moduleView, 1);
++
++    if (d->applicationMode == SystemSettings && !qEnvironmentVariableIsSet("SYSTEMSETTINGS_PREVIEW_NORMAL")) {
++        const auto home = homeItem() ? d->categorizedModel->mapFromSource(d->model->indexForItem(homeItem())) : QModelIndex();
++        d->navigation = new ClassicNavigation(this, d->windowLayout, d->mainLayout, d->quickWidget, d->categorizedModel, home);
++        if (d->navigation->inOverview() && (startupModule().isEmpty() || !rootItem()->descendantForModule(startupModule()))) {
++            return;
++        }
++    }
+ 
+     if (!startupModule().isEmpty()) {
+         initPlaceHolderWidget();
+@@ -734,7 +755,11 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
+ 
+ void SidebarMode::giveFocus()
+ {
+-    d->quickWidget->setFocus();
++    if (d->navigation) {
++        d->navigation->giveFocus();
++    } else {
++        d->quickWidget->setFocus();
++    }
+ }
+ 
+ MenuItem *SidebarMode::rootItem() const
+diff --git a/app/main.cpp b/app/main.cpp
+index 5b1834d5..d8ce6636 100644
+--- a/app/main.cpp
++++ b/app/main.cpp
+@@ -8,9 +8,13 @@
+  */
+ 
+ #include <KAboutData>
++#include <KColorScheme>
+ #include <KCrash>
++#include <KSharedConfig>
+ #include <QApplication>
+ #include <QCommandLineParser>
++#include <QStandardPaths>
++#include <QStyleFactory>
+ #include <QSurfaceFormat>
+ 
+ #include <KDBusService>
+@@ -28,10 +32,9 @@ int main(int argc, char *argv[])
+     format.setOption(QSurfaceFormat::ResetNotification);
+     QSurfaceFormat::setDefaultFormat(format);
+ 
+-    // Make sure the binary name is either kinfocenter or systemsettings,
+-    // Anything else will just be considered as "systemsettings"
++    // Give the preview its own KDE configuration, state and D-Bus identity.
+     const QString executableName = QString::fromUtf8(argv[0]);
+-    QString binaryName = QStringLiteral("systemsettings");
++    QString binaryName = QStringLiteral("systemsettings-classic-layouts");
+     SidebarMode::ApplicationMode mode = SidebarMode::SystemSettings;
+     if (executableName.endsWith(QLatin1String("kinfocenter"))) {
+         binaryName = QStringLiteral("kinfocenter");
+@@ -50,6 +53,19 @@ int main(int argc, char *argv[])
+     QCoreApplication::setApplicationName(binaryName);
+ 
+     QApplication application(argc, argv);
++    if (mode == SidebarMode::SystemSettings && !qEnvironmentVariableIsSet("SYSTEMSETTINGS_USE_DESKTOP_STYLE")) {
++        if (auto oxygen = QStyleFactory::create(QStringLiteral("Oxygen"))) {
++            QApplication::setStyle(oxygen);
++        }
++        const auto palette = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/Oxygen.colors"));
++        if (!palette.isEmpty()) {
++            application.setProperty("KDE_COLOR_SCHEME_PATH", palette);
++            QApplication::setPalette(KColorScheme::createApplicationPalette(KSharedConfig::openConfig(palette, KConfig::SimpleConfig)));
++        }
++        if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icons/oxygen/index.theme")).isEmpty()) {
++            QIcon::setThemeName(QStringLiteral("oxygen"));
++        }
++    }
+     // The ki18n application domain must be set before we make any i18n() calls.
+     KLocalizedString::setApplicationDomain(QByteArrayLiteral("systemsettings"));
+ 
+@@ -68,18 +84,14 @@ int main(int argc, char *argv[])
+         application.setWindowIcon(QIcon::fromTheme(QStringLiteral("hwinfo")));
+ 
+     } else {
+-        aboutData = KAboutData(QStringLiteral("systemsettings"),
+-                               i18n("System Settings"),
++        aboutData = KAboutData(binaryName,
++                               i18n("System Settings Preview"),
+                                QStringLiteral(PROJECT_VERSION),
+                                i18n("Central configuration center by KDE."),
+                                KAboutLicense::GPL,
+                                i18n("(c) 2009, Ben Cooksley"));
+ 
+-        if (qEnvironmentVariableIsSet("KDE_FULL_SESSION")) {
+-            aboutData.setDesktopFileName(QStringLiteral("systemsettings"));
+-        } else {
+-            aboutData.setDesktopFileName(QStringLiteral("kdesystemsettings"));
+-        }
++        aboutData.setDesktopFileName(binaryName);
+ 
+         application.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
+     }
+@@ -147,7 +159,8 @@ int main(int argc, char *argv[])
+         return -1;
+     }
+ 
+-    KDBusService service(KDBusService::Unique);
++    // Allow the preview to run alongside the installed System Settings.
++    KDBusService service(KDBusService::Multiple);
+ 
+     KCrash::initialize();
+ 
+diff --git a/app/systemsettings-config.kcfg b/app/systemsettings-config.kcfg
+index 64abe539..bcb79a79 100644
+--- a/app/systemsettings-config.kcfg
++++ b/app/systemsettings-config.kcfg
+@@ -2,7 +2,7 @@
+ <!-- SPDX-FileCopyrightText: 2026 Nicolas Fella <nicolas.fella@gmx.de> -->
+ <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+ <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0       http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+-  <kcfgfile name="systemsettingsrc"/>
++  <kcfgfile name="systemsettings-classic-layoutsrc"/>
+   <group name="systemsettings_sidebar_mode">
+     <entry name="HighlightNonDefaultSettings" type="Bool">
+       <label>Highlight Changed Settings</label>

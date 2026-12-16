@@ -1,0 +1,141 @@
+# Build Classic System Settings
+
+The preview runs alongside KDE System Settings. It uses the installed Plasma
+settings modules and category files. Build as your normal user. No install step
+is needed. **Applying changes in the preview affects your desktop.**
+
+## Build and run
+
+From the Oxygen Labs repository root, enter the project directory.
+
+```bash
+cd experimental/systemsettings-classic-layouts
+```
+
+If you have the portable archive instead, extract it into a fresh directory
+and enter the extracted project.
+
+```bash
+tar -xzf systemsettings-classic-layouts-6.8.2.tar.gz
+cd systemsettings-classic-layouts-6.8.2
+```
+
+Run the following commands from either project directory.
+
+```bash
+./preview --build-only
+./preview
+```
+
+To try the regular sidebar without changing the saved classic layout,
+run `./preview --normal`. It follows your desktop theme. With Oxygen active
+on X11, use `./preview --normal kcm_kwintouchscreen_x11` to check the
+Touchscreen Gestures header. On other setups, use
+`./preview --normal kcm_spellchecking`. Look for **System Settings Preview**
+in the window title. Close and reopen an older preview to load the new code.
+
+Running `./preview` alone also builds before launching. The executable is
+`.preview/build/bin/systemsettings`. The build uses CMake, Ninja, Release
+mode and four parallel jobs by default. To use fewer jobs, run
+`CMAKE_BUILD_PARALLEL_LEVEL=2 ./preview --build-only`.
+
+## Dependencies
+
+Use a Plasma 6 desktop with the System Settings runtime and its settings
+modules. The source requires a C++20 compiler, CMake 3.16 or later, Qt 6.11
+or later, KDE Frameworks and Extra CMake Modules 6.30 or later, and Plasma
+Activities 6.8 or later. You also need Bash, Git, Ninja, GNU tar, patch,
+gettext, sha256sum and cmp.
+
+On Manjaro or Arch Linux, the following command checks the package names
+used for this build. Install missing packages with your package manager.
+
+```bash
+pacman -Q bash coreutils diffutils git tar patch gettext gcc cmake ninja \
+  extra-cmake-modules qt6-base qt6-declarative plasma-activities \
+  kauth kcrash kitemviews kitemmodels kcmutils ki18n kio kservice \
+  kiconthemes kwidgetsaddons kwindowsystem kxmlgui kdbusaddons kconfig \
+  kguiaddons kirigami kjobwidgets krunner kcolorscheme \
+  systemsettings qqc2-desktop-style oxygen oxygen-icons
+```
+
+The last two packages provide the Oxygen widget style, colour scheme and
+icons. To use the current desktop theme instead, run `./preview --system-style`.
+
+This project was built on Manjaro with GCC 16.2, Qt 6.12, KDE Frameworks 6.31
+and Plasma 6.8.2. The test desktop also has the Oxygen Labs window styling
+patches for Oxygen, Kirigami and QQC2 Desktop Style. The preview lets styled
+windows draw behind Qt Widgets headers. The installed styles determine how Qt Quick
+pages draw the gradient. The launcher leaves those system packages untouched.
+
+## Source and offline builds
+
+The launcher checks [KDE System Settings v6.8.2](https://invent.kde.org/plasma/systemsettings/-/tree/v6.8.2)
+against commit `f2858453a9b7fa402fba81d3cce528dba0349fc2`.
+A fresh Git checkout fetches that tag from KDE on the first build.
+The portable archive includes a shallow copy in `.preview/upstream.git`,
+so it can build offline with the dependencies installed. Preserve that hidden
+directory when copying the project between machines.
+
+The launcher extracts the upstream source into `.preview/source`, applies
+[the Oxygen patch](systemsettings-oxygen-6.8.2.patch) followed by
+[the layout patch](systemsettings-6.8.2.patch), copies the files from
+[src](src/) into the application and builds only the `systemsettings` target.
+Make edits in `src/` and the patch. Changes in `.preview/source` can be
+overwritten when rebuilding.
+
+## Build only the Oxygen fix
+
+For regular KDE System Settings with the original sidebar, you can build the
+Oxygen patch independently. Use the cached repository from the archive or
+run `./preview --build-only` first to fetch it. From the project directory,
+run the following commands.
+
+```bash
+work=$(mktemp -d .preview/normal.XXXXXXXX)
+mkdir "$work/source"
+git --git-dir=.preview/upstream.git archive v6.8.2 | tar -xf - -C "$work/source"
+patch -d "$work/source" -p1 < systemsettings-oxygen-6.8.2.patch
+cmake -S "$work/source" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build "$work/build" --target systemsettings --parallel 4
+"$work/build/bin/systemsettings" kcm_spellchecking
+```
+
+This version uses KDE's normal application ID, settings and single-instance
+behaviour. Close regular System Settings before launching it, otherwise KDE
+may bring the existing window forward. The commands leave the installed
+binary and desktop launcher untouched.
+
+## Verify the result
+
+- Run `./preview kcm_spellchecking` and `./preview kcm_fonts` in turn.
+  The window gradient should continue behind both titles. Lists and text
+  fields keep their own backgrounds.
+- With Oxygen active, run `./preview --normal kcm_spellchecking` and
+  `./preview --normal kcm_fonts`. The top of the sidebar and the page title
+  should share a gradient and their lower dividers should line up.
+- Open **Configure** and switch between Icon View, Classic Tree View and
+  Sidebar View. In Sidebar View use the menu next to Search. Restart the
+  preview to check that it remembers your choice.
+- In Icon View, press **Ctrl+F**, search for Fonts, press **Enter**, then
+  press **Alt+Home** to return to the overview.
+
+The layout is stored in `~/.config/systemsettings-classic-layoutsrc`, or
+under `$XDG_CONFIG_HOME` if set. The launcher does not replace the installed
+System Settings executable.
+
+## Clean rebuild
+
+Close the preview. From the project directory, move the generated files
+aside and rebuild. This keeps the cached KDE source available offline.
+
+```bash
+backup=$(mktemp -d .preview/previous.XXXXXXXX)
+mv .preview/source .preview/build "$backup/"
+./preview --build-only
+```
+
+If the tag verification fails, check `git --git-dir=.preview/upstream.git
+rev-parse 'v6.8.2^{commit}'` against the commit above. Restore the cached
+repository from the archive or move it aside and rerun the build with
+network access.
