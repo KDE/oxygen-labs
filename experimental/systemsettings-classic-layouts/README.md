@@ -21,9 +21,9 @@ offline archive instructions and verification steps.
 
 ![Icon View with five groups of settings, Breeze icons and an Oxygen title bar](oxygen-overview.png)
 
-All three screenshots show KWin's **Oxygen window decoration**, including
-the title bar, round buttons and blue glow. Icon View uses Breeze icons.
-Classic Tree View and Sidebar View use Oxygen icons.
+All three screenshots show KWin's **Oxygen window decoration** with round
+buttons and the soft shadow Oxygen uses for inactive windows. Icon View uses
+Breeze icons. Classic Tree View and Sidebar View use Oxygen icons.
 
 ## Run the preview
 
