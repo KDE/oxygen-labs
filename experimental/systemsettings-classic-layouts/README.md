@@ -19,11 +19,11 @@ settings modules, so **applying changes affects your desktop**.
 See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
 offline archive instructions and verification steps.
 
-![Icon View with five groups of settings, Breeze icons and an Oxygen title bar](oxygen-overview.png)
+![Icon View with five groups of settings, Oxygen icons and an Oxygen title bar](oxygen-overview.png)
 
-All three screenshots show KWin's **Oxygen window decoration** with round
-buttons and the soft shadow Oxygen uses for inactive windows. Icon View uses
-Breeze icons. Classic Tree View and Sidebar View use Oxygen icons.
+All three screenshots use the **Oxygen icon theme** and KWin's **Oxygen
+window decoration**, with round buttons and the soft shadow Oxygen uses for
+inactive windows.
 
 ## Run the preview
 
