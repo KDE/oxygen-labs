@@ -118,6 +118,10 @@ binary and desktop launcher untouched.
 - With Oxygen active, run `./preview --normal kcm_spellchecking` and
   `./preview --normal kcm_fonts`. The top of the sidebar and the page title
   should share a gradient and their lower dividers should line up.
+- Narrow the window until the sidebar shows one column. Open **Keyboard**
+  or another category with subpages, then select **Back** and **Quick Settings**.
+  Search and Back should slide over a stationary gradient. Widen the window
+  to show both columns and check that the glow stays centred on the window.
 - Open **Configure** and switch between Icon View, Classic Tree View and
   Sidebar View. In Sidebar View use the menu next to Search. Restart the
   preview to check that it remembers your choice.

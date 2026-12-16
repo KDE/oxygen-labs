@@ -69,8 +69,9 @@ Window borders and title bars remain under the control of the window manager.
 
 The [Oxygen patch](systemsettings-oxygen-6.8.2.patch) also works on its own
 with KDE System Settings 6.8.2. It lets a styled window paint behind the
-Qt Widgets title and keeps the thin separator. The sidebar header extends
-under its divider and the intro page is transparent. Lists and text fields
+Qt Widgets title and keeps the thin separator. Search and Back slide over
+one fixed sidebar header, so the Oxygen glow stays centred on the window
+during navigation. The intro page is transparent. Lists and text fields
 retain their own backgrounds.
 
 Run `./preview --normal kcm_spellchecking` to check the regular sidebar.

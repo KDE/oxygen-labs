@@ -43,6 +43,22 @@ index d1e87288..414ce7cd 100644
      d->placeHolderWidget->quickWindow()->setTitle(i18n("Most Used"));
      d->placeHolderWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
      d->placeHolderWidget->engine()->rootContext()->setContextObject(new KLocalizedQmlContext(d->placeHolderWidget));
+diff --git a/app/qml/CategoriesPage.qml b/app/qml/CategoriesPage.qml
+index 9a6dd1d5..da41209f 100644
+--- a/app/qml/CategoriesPage.qml
++++ b/app/qml/CategoriesPage.qml
+@@ -19,8 +19,11 @@ Kirigami.ScrollablePage {
+     Kirigami.Theme.colorSet: Kirigami.Theme.View
+     Kirigami.Theme.inherit: false
+ 
++    topInset: pageHeader.height
++
+     header: Kirigami.AbstractApplicationHeader {
+         id: pageHeader
++        background.visible: false // SideBarItem paints the shared header.
+ 
+         // TODO Plasma 6.6 align size to grid
+         height: Math.round((sizeHelper.implicitHeight + Kirigami.Units.smallSpacing * 2) * systemsettings.devicePixelRatio) / systemsettings.devicePixelRatio
 diff --git a/app/qml/IntroPage.qml b/app/qml/IntroPage.qml
 index 0839e858..a9758552 100644
 --- a/app/qml/IntroPage.qml
@@ -94,3 +110,41 @@ index 8bba6183..26dff2b0 100644
      }
  
      Kirigami.Separator {
+diff --git a/app/qml/SideBarItem.qml b/app/qml/SideBarItem.qml
+index 4aa70426..d7d2176b 100644
+--- a/app/qml/SideBarItem.qml
++++ b/app/qml/SideBarItem.qml
+@@ -15,6 +15,17 @@ Kirigami.ApplicationItem {
+     implicitWidth: wideScreen ? Kirigami.Units.gridUnit * 30 :  Kirigami.Units.gridUnit * 15
+     wideScreen: pageStack.depth > 1 && systemsettings.width > Kirigami.Units.gridUnit * 70
+ 
++    // Only the controls slide between pages. Keep the style's window
++    // background and bottom separator fixed to the sidebar during transitions.
++    pageStack.background: Rectangle {
++        color: root.color
++
++        Kirigami.AbstractApplicationHeader {
++            width: parent.width
++            height: root.headerHeight
++        }
++    }
++
+     pageStack.initialPage: mainColumn
+     pageStack.defaultColumnWidth: wideScreen ? root.width / 2 : root.width
+ 
+diff --git a/app/qml/SubCategoryPage.qml b/app/qml/SubCategoryPage.qml
+index c8e1243c..479edb23 100644
+--- a/app/qml/SubCategoryPage.qml
++++ b/app/qml/SubCategoryPage.qml
+@@ -21,8 +21,11 @@ Kirigami.ScrollablePage {
+     Kirigami.Theme.colorSet: Kirigami.Theme.View
+     Kirigami.Theme.inherit: false
+ 
++    topInset: pageHeader.height
++
+     header: Kirigami.AbstractApplicationHeader {
+         id: pageHeader
++        background.visible: false // SideBarItem paints the shared header.
+ 
+         contentItem: RowLayout {
+             id: rowLayout
