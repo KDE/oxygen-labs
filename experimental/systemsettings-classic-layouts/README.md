@@ -1,9 +1,17 @@
 # Classic System Settings for Plasma 6
 
-This experimental build of KDE System Settings 6.8.2 restores a choice of layouts.
-It opens in **Icon View** with the Oxygen widget style, colour scheme and icons.
-The five sections follow the [KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
-The pages themselves come from your installed Plasma 6 modules.
+This is an **Oxygen Labs experiment** to bring back the old KDE System
+Settings layouts. It explores how the grouped icons and category tree from
+earlier KDE releases could work with today's Plasma 6 settings pages.
+
+The preview builds a separate copy of KDE System Settings 6.8.2. It starts
+in **Icon View**, with the Oxygen widget style, colours and icons. The five
+groups follow the [KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
+Choose **Classic Tree View** to keep categories visible as you browse, or
+**Sidebar View** to compare the same pages in Plasma 6's current layout.
+
+Your installed System Settings stays in place. The preview loads your real
+settings modules, so **applying changes affects your desktop**.
 
 See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
 offline archive instructions and verification steps.
@@ -15,9 +23,7 @@ offline archive instructions and verification steps.
 From this directory, run `./preview`. It builds a separate executable in
 `.preview/`. Look for **System Settings Preview** in its window title.
 The preview has its own application ID and can run alongside the installed
-System Settings. It does not install files or change the desktop theme.
-**The settings pages are live.**
-Applying changes inside a page can change your actual desktop settings.
+System Settings. Starting it does not install files or change the desktop theme.
 
 | Command | Effect |
 | --- | --- |
