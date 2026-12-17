@@ -38,6 +38,7 @@ public:
     bool inOverview() const;
     bool isIconView() const { return m_layout == Icons; }
     Q_INVOKABLE bool overview();
+    Q_INVOKABLE void back();
     Q_INVOKABLE void filterIcons(const QString &text);
     Q_INVOKABLE void firstIcon(bool open);
 
@@ -48,11 +49,14 @@ private:
         Sidebar
     };
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void openGroup(const QModelIndex &group);
+    bool inGroup() const;
     void sizeGrid();
     void choose(Layout layout);
     void layoutHeader();
     void updateWidgets();
     void activate(QModelIndex index);
+    void loadPage(QModelIndex index);
     void selectPage();
     QModelIndex bestIcon() const;
 
@@ -63,6 +67,7 @@ private:
     QPersistentModelIndex m_page;
     Layout m_layout = Icons;
     bool m_hasPage = false;
+    bool m_hasCommonSettings = false;
     QToolBar *m_toolbar;
     QActionGroup *m_layouts;
     QQuickWidget *m_iconHeader;
@@ -70,7 +75,6 @@ private:
     QLineEdit *m_search;
     QSortFilterProxyModel *m_filter;
     IconSections *m_sections;
-    QWidget *const m_iconPane;
     KCategorizedView *m_grid;
     QTreeView *m_tree;
     QLabel *m_empty;

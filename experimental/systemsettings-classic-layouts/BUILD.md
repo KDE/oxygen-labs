@@ -131,10 +131,16 @@ binary and desktop launcher untouched.
 - In Icon View, press **Ctrl+F** and search for Keyboard. Check that results
   appear beside Input Devices without adding a row. Press **Enter** to open
   Keyboard, then **Alt+Home** to return to the overview.
-- Select **Input Devices** in Icon View. The first page should open
-  immediately. Switch pages using the two columns of icons on the left.
-  Widen the window and check that the panel stays narrow. Select
-  **Overview** to return to **All Settings**.
+- Select **Input Devices** in Icon View. If a mouse or touchpad is available,
+  check the common settings, change a value and use **Reset**. Select
+  **Touchpad**, then **Mouse**. Only the settings above the grid should
+  change. Use the back arrow to return to the common settings.
+- In **Text & Fonts**, switch between **Fonts** and **Font Management**.
+  Check that the grid uses the same section heading and spacing as the
+  overview and that each page's action buttons appear below it.
+- In **Colors & Themes**, shrink the window and scroll to the second row
+  of icons. Open a page and check that its icon remains visible. Repeat
+  with a dark color scheme using `./preview --system-style`.
 - With the pointer outside the grid, check the status dots under Bluetooth,
   Wi-Fi & Internet, Sound and Thunderbolt. Hover over each icon and move
   down to its switch. Move away to restore the dot. Search for Keyboard,

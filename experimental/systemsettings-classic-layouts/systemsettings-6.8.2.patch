@@ -2,16 +2,18 @@ diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
 index b197a739..513d504c 100644
 --- a/app/CMakeLists.txt
 +++ b/app/CMakeLists.txt
-@@ -6,6 +6,8 @@ ki18n_wrap_ui(systemsettings externalModule.ui)
+@@ -6,6 +6,10 @@ ki18n_wrap_ui(systemsettings externalModule.ui)
  
  target_sources(systemsettings PRIVATE
      main.cpp
++    GroupSettings.cpp
++    GroupSettings.h
 +    ClassicNavigation.cpp
 +    ClassicNavigation.h
      SettingsBase.cpp
      SettingsBase.h
      SidebarMode.cpp
-@@ -28,4 +30,10 @@
+@@ -28,4 +32,10 @@
      qml/CategoryItem.qml
      qml/HamburgerMenuButton.qml
 +    qml/IconHeader.qml
@@ -269,9 +271,38 @@ index 64abe539..bcb79a79 100644
 diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 --- a/app/ModuleView.cpp
 +++ b/app/ModuleView.cpp
-@@ -626,4 +626,15 @@
+@@ -165,3 +165,3 @@
+     rootLayout->addWidget(d->mCustomHeader);
+-    rootLayout->addItem(d->mLayout);
++    rootLayout->addLayout(d->mLayout);
+     // d->mPageWidget->setPageHeader(d->mCustomHeader);
+@@ -626,4 +626,39 @@
  }
 
++// Group forms participate in the normal Apply, Reset and unsaved changes flow.
++void ModuleView::showGroup(KCModule *module)
++{
++    auto *scroll = new QScrollArea(this);
++    scroll->setFrameShape(QFrame::NoFrame);
++    scroll->setWidgetResizable(true);
++    scroll->viewport()->setAutoFillBackground(false);
++    scroll->setWidget(module->widget());
++    module->widget()->setAutoFillBackground(false);
++    auto *page = new KPageWidgetItem(scroll, module->metaData().name());
++    page->setHeaderVisible(false);
++    d->mPages.insert(page, module);
++    d->mPagesPluginIdMap.insert(page, module->metaData().pluginId());
++    connect(module, &KCModule::needsSaveChanged, this, &ModuleView::stateChanged);
++    d->mPageWidget->addPage(page);
++    stateChanged();
++}
++
++// Share the native action row with the active module below the icon grid.
++void ModuleView::insertPageGrid(QWidget *grid)
++{
++    d->mLayout->insertWidget(d->mLayout->indexOf(d->mButtons), grid);
++}
++
 +// Standalone icon pages share the title row with the navigation controls.
 +// Only inset the header, leaving the full width for the settings below.
 +void ModuleView::setHeaderInset(int width)
@@ -288,9 +319,11 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 diff --git a/app/ModuleView.h b/app/ModuleView.h
 --- a/app/ModuleView.h
 +++ b/app/ModuleView.h
-@@ -123,4 +123,5 @@
+@@ -123,4 +123,7 @@
      qreal headerHeight() const;
      void setHeaderHeight(qreal height);
 +    void setHeaderInset(int width);
++    void showGroup(KCModule *module);
++    void insertPageGrid(QWidget *grid);
 
      void setActiveModule(const QString &pluginId);

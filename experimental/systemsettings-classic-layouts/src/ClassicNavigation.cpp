@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "ClassicNavigation.h"
+#include "GroupSettings.h"
 #include "MenuItem.h"
 #include "MenuModel.h"
 #include "MenuProxyModel.h"
@@ -30,6 +31,7 @@
 #include <QQuickWidget>
 #include <QShortcut>
 #include <QStyledItemDelegate>
+#include <QTextLayout>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeView>
@@ -279,9 +281,9 @@ public:
         case MatchRankRole:
             return entry.rank;
         case KCategorizedSortFilterProxyModel::CategoryDisplayRole:
-            return m_groupTitle.isEmpty() ? m_titles.at(entry.section) : entry.subheading;
+            return m_groupTitle.isEmpty() ? m_titles.at(entry.section) : m_groupTitle;
         case KCategorizedSortFilterProxyModel::CategorySortRole:
-            return m_groupTitle.isEmpty() ? int(entry.section) : entry.subsection;
+            return m_groupTitle.isEmpty() ? int(entry.section) : 0;
         case Qt::DisplayRole:
             return entry.title;
         case Qt::DecorationRole:
@@ -332,21 +334,20 @@ private:
         QString title;
         QString icon;
         QStringList members;
-        QString heading;
     };
 
     // Match stable IDs. Preserve the desktop's ordering within each group.
     const QList<Group> m_groups{
-        {Common, i18n("Region & Language"), u"preferences-desktop-locale"_s, {u"kcm_regionandlang"_s, u"kcm_spellchecking"_s}, i18n("Language and Spelling")},
-        {Common, i18n("Date & Time"), u"preferences-system-time"_s, {u"kcm_clock"_s, u"kcm_nighttime"_s}, i18n("Clock and Daylight")},
-        {Workspace, i18n("Animations"), u"preferences-desktop-animations"_s, {u"kcm_animations"_s, u"kcm_animations_x11"_s}, i18n("Desktop Effects")},
+        {Common, i18n("Region & Language"), u"preferences-desktop-locale"_s, {u"kcm_regionandlang"_s, u"kcm_spellchecking"_s}},
+        {Common, i18n("Date & Time"), u"preferences-system-time"_s, {u"kcm_clock"_s, u"kcm_nighttime"_s}},
+        {Workspace, i18n("Animations"), u"preferences-desktop-animations"_s, {u"kcm_animations"_s, u"kcm_animations_x11"_s}},
         {Hardware, i18n("Input Devices"), u"preferences-desktop-peripherals"_s,
-         {u"pointing-devices"_s, u"keyboard"_s, u"hardware-input-touchscreen"_s, u"kcm_gamecontroller"_s}, {}},
+         {u"pointing-devices"_s, u"keyboard"_s, u"hardware-input-touchscreen"_s, u"kcm_gamecontroller"_s}},
         {Hardware, i18n("Storage & Media"), u"preferences-system-disks"_s,
-         {u"removable-storage"_s, u"kcm_kdf"_s, u"kcm_audiocd"_s, u"kcm_cddb"_s}, {}},
-        {Administration, i18n("Security"), u"security-high"_s, {u"kcm_screenlocker"_s, u"kcm_kwallet5"_s, u"applications-permissions"_s}, i18n("Access and Permissions")},
-        {Administration, i18n("Privacy"), u"preferences-system-privacy"_s, {u"kcm_recentFiles"_s, u"kcm_feedback"_s}, i18n("History and Data Sharing")},
-        {Administration, i18n("Startup & Session"), u"preferences-system-login"_s, {u"session"_s, u"kcm_autostart"_s}, i18n("Login and Background Tasks")},
+         {u"removable-storage"_s, u"kcm_kdf"_s, u"kcm_audiocd"_s, u"kcm_cddb"_s}},
+        {Administration, i18n("Security"), u"security-high"_s, {u"kcm_screenlocker"_s, u"kcm_kwallet5"_s, u"applications-permissions"_s}},
+        {Administration, i18n("Privacy"), u"preferences-system-privacy"_s, {u"kcm_recentFiles"_s, u"kcm_feedback"_s}},
+        {Administration, i18n("Startup & Session"), u"preferences-system-login"_s, {u"session"_s, u"kcm_autostart"_s}},
     };
 
     struct Entry {
@@ -368,8 +369,6 @@ private:
         const Group *group;
         MatchRank rank = NoMatch;
         QString parentTitle;
-        QString subheading;
-        int subsection = 0;
         QRect slot;
         int travel = 0;
         qreal initialFade = 0;
@@ -564,52 +563,6 @@ private:
         return rows;
     }
 
-    // The toolbar names the parent. Each row, including a single-row
-    // group, has its own heading in the same drawer as All Settings.
-    static QString subheading(const Entry &group, const QModelIndex &page)
-    {
-        auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>();
-        const auto id = item->metaData().pluginId();
-        if (group.group && !group.group->heading.isEmpty()) {
-            return group.group->heading;
-        }
-        if (group.group && group.group->members.contains(u"pointing-devices"_s)) {
-            return page.parent().isValid() ? page.parent().data().toString() : i18n("Controllers");
-        }
-        if (group.group && group.group->members.contains(u"removable-storage"_s)) {
-            return id == u"kcm_audiocd" || id == u"kcm_cddb" ? i18n("Audio CDs") : i18n("Devices");
-        }
-        const auto category = item->parent() ? item->parent()->category() : QString();
-        if (category == u"themes") {
-            if (id == u"kcm_splashscreen" || id == u"kcm_sddm" || id == u"kcm_plymouth") {
-                return i18n("Startup and Login");
-            }
-            if (id == u"kcm_icons" || id == u"kcm_cursortheme" || id == u"kcm_soundtheme") {
-                return i18n("Icons, Pointers and Sounds");
-            }
-            return i18n("Appearance");
-        }
-        if (category == u"windowmanagement") {
-            return i18n("Windows and Desktops");
-        }
-        if (category == u"font") {
-            return i18n("Font Settings and Installation");
-        }
-        if (category == u"applications-defaults") {
-            return i18n("Preferred Applications and File Types");
-        }
-        if (category == u"search") {
-            return i18n("File Indexing and Plasma Search");
-        }
-        if (category == u"networksettings") {
-            return i18n("Connections and Proxy");
-        }
-        if (category == u"display") {
-            return i18n("Screens and Display Behavior");
-        }
-        return group.title;
-    }
-
     void showChildren(QList<Entry> &rows)
     {
         m_groupTitle.clear();
@@ -621,22 +574,13 @@ private:
                 continue;
             }
             m_groupTitle = group.title;
-            QStringList headings;
             QList<Entry> children;
             for (const auto &page : group.pages) {
                 auto &child = children.emplaceBack(group.section, page, nullptr);
                 child.match = page;
                 child.rank = CategoryMatch;
                 child.pages << page;
-                child.subheading = subheading(group, page);
-                if (!headings.contains(child.subheading)) {
-                    headings << child.subheading;
-                }
-                child.subsection = headings.indexOf(child.subheading);
             }
-            std::stable_sort(children.begin(), children.end(), [](const Entry &a, const Entry &b) {
-                return a.subsection < b.subsection;
-            });
             rows = std::move(children);
             return;
         }
@@ -800,6 +744,26 @@ public:
     }
 };
 
+// Whole physical pixels at quarter-step desktop scales.
+constexpr QSize SwitchSize(36, 20);
+
+// Use the delegate's wrapping rule for long names, including single words.
+int captionHeight(const QFont &font, int cellWidth, const QString &text)
+{
+    QTextLayout layout(text, font);
+    QTextOption option;
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    layout.setTextOption(option);
+    layout.beginLayout();
+    int height = 0;
+    for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+        line.setLineWidth(qMax(1, cellWidth - 6));
+        height += qCeil(line.height());
+    }
+    layout.endLayout();
+    return height;
+}
+
 // The view and its delegate share the same packed rectangles. The base view
 // still handles category heights, scrolling, hit testing and keyboard navigation.
 class IconGrid final : public KCategorizedView
@@ -822,6 +786,13 @@ public:
         }
         slot.translate(categorySpacing() + categoryDrawer()->leftMargin(), cell.top());
         return QStyle::visualRect(layoutDirection(), viewport()->rect(), slot);
+    }
+
+    void doItemsLayout() override
+    {
+        KCategorizedView::doItemsLayout();
+        // A group can change the cell size after the viewport has resized.
+        positionSwitches();
     }
 
     void trackSwitches(IconSections *sections, SidebarMode *controller)
@@ -916,8 +887,6 @@ private:
         if (!isVisible()) {
             return;
         }
-        // Whole physical pixels at quarter-step desktop scales.
-        constexpr QSize size(36, 20);
         for (const auto &toggle : std::as_const(m_switches)) {
             auto *widget = toggle.widget;
             auto *root = widget->rootObject();
@@ -930,9 +899,9 @@ private:
             auto cell = visualRect(index);
             const int travel = index.data(IconSections::TravelRole).toInt();
             cell.translate(isRightToLeft() ? -travel : travel, 0);
-            const int label = fontMetrics().boundingRect(0, 0, cell.width() - 6, cell.height(), Qt::TextWordWrap, index.data().toString()).height();
+            const int label = captionHeight(font(), cell.width(), index.data().toString());
             const int top = cell.top() + iconSize().height() + 11 + label;
-            const QRect rect(QPoint(cell.center().x() - size.width() / 2, top), size);
+            const QRect rect(QPoint(cell.center().x() - SwitchSize.width() / 2, top), SwitchSize);
             if (!cell.contains(rect) || !viewport()->rect().intersects(rect)) {
                 widget->hide();
                 continue;
@@ -1007,9 +976,13 @@ public:
         p->setOpacity(child ? qMax(0.0, 1.0 - 3.5 * fade) : 1.0 - 0.64 * fade);
         const auto textRect = rect.adjusted(0, option.decorationSize.height() + 4, 0, 0);
         p->setFont(opt.font);
-        p->setPen(opt.palette.color((opt.state & QStyle::State_Selected) && !opt.widget->style()->objectName().contains(u"oxygen"_s, Qt::CaseInsensitive)
-                                        ? QPalette::HighlightedText
-                                        : QPalette::Text));
+        // Breeze uses a pale selection when focus moves to the module.
+        // Oxygen also keeps the normal label color on its gradient.
+        const auto styleName = style->objectName();
+        const bool strongSelection = (opt.state & QStyle::State_Selected)
+            && !styleName.contains(u"oxygen"_s, Qt::CaseInsensitive)
+            && (opt.widget->hasFocus() || !styleName.contains(u"breeze"_s, Qt::CaseInsensitive));
+        p->setPen(opt.palette.color(strongSelection ? QPalette::HighlightedText : QPalette::Text));
         QTextOption text(Qt::AlignHCenter | Qt::AlignTop);
         text.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         p->drawText(textRect, opt.text, text);
@@ -1053,7 +1026,12 @@ public:
         setContentsMargins(0, 0, 0, 0);
         // Translating the layout itself would shrink offscreen widgets at
         // the left edge, causing the icons and forms to reflow on every frame.
-        m_page->setLayout(content);
+        auto *column = new QVBoxLayout(m_page);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(0);
+        m_body = new QWidget(m_page);
+        m_body->setLayout(content);
+        column->addWidget(m_body, 1);
         addWidget(m_page);
         m_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
         m_previous->hide();
@@ -1063,6 +1041,16 @@ public:
             positionPages();
         });
         connect(&m_motion, &QVariantAnimation::finished, this, &IconPageSlide::finish);
+    }
+
+    void addGrid(QWidget *grid)
+    {
+        m_page->layout()->addWidget(grid);
+    }
+
+    void showBody(bool visible)
+    {
+        m_body->setVisible(visible);
     }
 
     QPixmap capture()
@@ -1132,6 +1120,7 @@ public:
 
 private:
     QWidget *const m_page;
+    QWidget *m_body;
     QQuickWidget *const m_header;
     QLabel *const m_previous;
     QVariantAnimation m_motion;
@@ -1156,17 +1145,13 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     , m_slide(new IconPageSlide(window, content, m_iconHeader))
     , m_search(new QLineEdit(m_toolbar))
     , m_filter(new ClassicFilter(controller))
-    , m_iconPane(new QWidget)
     , m_grid(new IconGrid(sidebar->engine()))
     , m_tree(new QTreeView)
     , m_empty(new QLabel(i18n("No settings match your search.")))
 {
     window->insertWidget(0, m_toolbar);
     content->insertWidget(0, m_tree);
-    auto *paneLayout = new QVBoxLayout(m_iconPane);
-    paneLayout->setContentsMargins(0, 0, 0, 0);
-    paneLayout->addWidget(m_grid);
-    content->insertWidget(0, m_iconPane, 1);
+    m_slide->addGrid(m_grid);
     content->insertWidget(0, m_empty, 1);
     m_empty->setAlignment(Qt::AlignCenter);
     m_toolbar->setIconSize(QSize(22, 22));
@@ -1323,6 +1308,11 @@ bool ClassicNavigation::inOverview() const
     return m_layout == Icons && !m_hasPage;
 }
 
+bool ClassicNavigation::inGroup() const
+{
+    return isIconView() && m_hasPage && m_sections->groupPage().isValid();
+}
+
 bool ClassicNavigation::eventFilter(QObject *watched, QEvent *event)
 {
     // Handle Back when the icon panel has focus. Leave shortcuts inside
@@ -1353,6 +1343,7 @@ bool ClassicNavigation::overview()
     modules->hide();
     m_page = QModelIndex();
     m_hasPage = false;
+    m_hasCommonSettings = false;
     m_layout = Icons;
     if (group.isValid()) {
         m_sections->setGroup({});
@@ -1376,12 +1367,17 @@ void ClassicNavigation::choose(Layout layout)
     if (layout == m_layout) {
         return;
     }
+    if (m_hasCommonSettings && !m_page.isValid() && !overview()) {
+        updateWidgets();
+        return;
+    }
     m_slide->finish();
     if (layout == Icons && !overview()) {
         updateWidgets();
         return;
     }
     m_layout = layout;
+    m_hasCommonSettings = false;
     m_sections->setGroup({});
     m_search->clear();
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
@@ -1395,6 +1391,50 @@ void ClassicNavigation::choose(Layout layout)
     config.sync();
 }
 
+void ClassicNavigation::back()
+{
+    if (inGroup() && m_hasCommonSettings && m_page.isValid()) {
+        openGroup(m_sections->groupPage());
+    } else {
+        overview();
+    }
+}
+
+void ClassicNavigation::openGroup(const QModelIndex &group)
+{
+    auto *modules = m_controller->moduleView();
+    if (!modules->resolveChanges()) {
+        return;
+    }
+    const bool forward = inOverview();
+    const auto previous = forward ? m_slide->capture() : QPixmap();
+    QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+    m_sections->setGroup(group);
+    modules->closeModules();
+    m_page = QModelIndex();
+    m_hasCommonSettings = false;
+    QList<KPluginMetaData> pages;
+    for (int row = 0; row < m_sections->rowCount(); ++row) {
+        const auto page = m_sections->index(row, 0).data(IconSections::MenuIndexRole).toModelIndex();
+        if (auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>()) {
+            pages.append(item->metaData());
+        }
+    }
+    if (auto *form = createGroupSettings(modules, m_sections->groupTitle(), pages)) {
+        m_hasPage = true;
+        m_hasCommonSettings = true;
+        modules->showGroup(form);
+        updateWidgets();
+    } else {
+        // Keep the native primary page for groups with specialized editors.
+        loadPage(m_sections->groupPage());
+    }
+    if (forward) {
+        m_grid->scrollToTop();
+        m_slide->start(previous, true);
+    }
+}
+
 void ClassicNavigation::activate(QModelIndex index)
 {
     if (index.model() == m_grid->model()) {
@@ -1402,20 +1442,31 @@ void ClassicNavigation::activate(QModelIndex index)
             return;
         }
         const auto group = index.data(IconSections::GroupRole).toModelIndex();
-        index = group.isValid() ? group : index.data(IconSections::MenuIndexRole).toModelIndex();
+        if (group.isValid()) {
+            openGroup(group);
+            return;
+        }
+        index = index.data(IconSections::MenuIndexRole).toModelIndex();
     }
     if (!index.isValid()) {
         return;
     }
-    // Resolve the target before clearing search, which resets the icon grid.
-    // The menu index survives this reset and may point to a specific child.
-    const auto previous = inOverview() ? m_slide->capture() : QPixmap();
-    if (inOverview()) {
+    const bool fromHome = inOverview();
+    const auto previous = fromHome ? m_slide->capture() : QPixmap();
+    if (fromHome) {
         const auto group = m_sections->parentGroup(index);
         QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
         m_sections->setGroup(group);
-        m_grid->scrollToTop();
     }
+    loadPage(index);
+    if (fromHome && !inOverview()) {
+        m_slide->start(previous, true);
+    }
+    selectPage(); // Restore the selection if the user cancelled a page change.
+}
+
+void ClassicNavigation::loadPage(QModelIndex index)
+{
     if (m_filter->rowCount(index)) {
         index = m_filter->index(0, 0, index);
     }
@@ -1426,10 +1477,6 @@ void ClassicNavigation::activate(QModelIndex index)
         index = m_categories->mapToSource(index);
     }
     m_controller->loadModule(index);
-    if (isIconView() && !inOverview()) {
-        m_slide->start(previous, true);
-    }
-    selectPage(); // A cancelled unsaved-changes dialog leaves the old page selected.
 }
 
 void ClassicNavigation::pageOpened(QModelIndex index)
@@ -1448,10 +1495,13 @@ void ClassicNavigation::pageOpened(QModelIndex index)
 void ClassicNavigation::selectPage()
 {
     if (!m_page.isValid()) {
+        if (inGroup()) {
+            m_grid->clearSelection();
+        }
         return;
     }
     const auto page = m_filter->mapFromSource(m_page);
-    if (isIconView() && m_sections->groupPage().isValid()) {
+    if (inGroup()) {
         for (int row = 0; row < m_grid->model()->rowCount(); ++row) {
             const auto idx = m_grid->model()->index(row, 0);
             if (idx.data(IconSections::MenuIndexRole).toModelIndex() == page) {
@@ -1516,37 +1566,42 @@ void ClassicNavigation::firstIcon(bool open)
 
 void ClassicNavigation::sizeGrid()
 {
-    const bool panel = m_hasPage && isIconView() && m_sections->groupPage().isValid();
     const int em = m_grid->fontMetrics().height();
-    const int width = panel ? m_iconHeader->rootObject()->property("columnWidth").toInt() : m_iconHeader->parentWidget()->width();
-    // Reserve room for the scrollbar so a long group stays two columns wide.
-    const int available = width - 2 * m_grid->categorySpacing()
-        - m_grid->categoryDrawer()->leftMargin() - m_grid->categoryDrawer()->rightMargin()
+    auto *host = m_iconHeader->parentWidget();
+    const int spacing = m_grid->categorySpacing();
+    const auto *drawer = m_grid->categoryDrawer();
+    const int available = host->width() - 2 * spacing - drawer->leftMargin() - drawer->rightMargin()
         - m_grid->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_grid);
     const int minimum = qMax(96, qRound(em * 5.5));
-    const int cell = panel ? qMax(1, available / 2) : qBound(minimum, available / IconSections::MaxColumns, qMax(minimum, 8 * em));
-    m_sections->setGridMetrics(QSize(cell, 46 + em * 3), qMax(cell, available));
+    const int cell = qBound(minimum, available / IconSections::MaxColumns, qMax(minimum, 8 * em));
+    const int height = 46 + em * 3;
+    m_sections->setGridMetrics(QSize(cell, height), qMax(cell, available));
+
+    if (inGroup()) {
+        const int columns = qMax(1, available / cell);
+        const int rows = (m_sections->rowCount() + columns - 1) / columns;
+        QStyleOption option;
+        option.initFrom(m_grid);
+        const int heading = drawer->categoryHeight(m_grid->model()->index(0, 0), option) + 2 * spacing;
+        const int maxRows = qMax(1, (host->height() / 3 - heading) / height);
+        m_grid->setFixedHeight(heading + height * qMin(rows, maxRows));
+    } else {
+        m_grid->setMinimumHeight(0);
+        m_grid->setMaximumHeight(QWIDGETSIZE_MAX);
+    }
 }
 
-// Only standalone pages need an inset. The side panel already leaves
-// room for the navigation controls alongside the module's own title.
 void ClassicNavigation::layoutHeader()
 {
     auto header = m_iconHeader->rootObject();
     auto host = m_iconHeader->parentWidget();
     const int height = qRound(m_controller->headerHeight());
-    const bool panel = isIconView() && m_hasPage && m_sections->groupPage().isValid();
-    const bool standalone = isIconView() && m_hasPage && !panel;
-    header->setProperty("panelWindowWidth", panel ? host->width() : 0);
+    header->setProperty("groupTitle", m_hasCommonSettings && m_page.isValid() ? m_sections->groupTitle() : QString());
     const int column = header->property("columnWidth").toInt();
-    m_iconPane->setMinimumWidth(panel ? column : 0);
-    m_iconPane->setMaximumWidth(panel ? column : QWIDGETSIZE_MAX);
-    m_iconPane->layout()->setContentsMargins(0, panel ? height : 0, 0, 0);
     sizeGrid();
     const int width = inOverview() ? host->width() : column;
-    const int inset = standalone ? column : 0;
+    const int inset = isIconView() && m_hasPage ? column : 0;
     m_slide->setContentsMargins(0, inOverview() ? height : 0, 0, 0);
-    header->setProperty("groupTitle", m_sections->groupTitle());
     m_controller->moduleView()->setHeaderInset(inset);
     header->setProperty("overview", inOverview());
     header->setProperty("inset", inset);
@@ -1562,7 +1617,16 @@ void ClassicNavigation::updateWidgets()
     m_sidebar->rootObject()->setEnabled(m_layout == Sidebar);
     m_sidebar->setVisible(m_layout == Sidebar);
     m_iconHeader->setVisible(isIconView());
-    m_iconPane->setVisible(isIconView() && (inOverview() || m_sections->groupPage().isValid()) && m_sections->rowCount() > 0);
+    m_slide->showBody(!inOverview() || m_sections->rowCount() == 0);
+    // Keep the grid mounted while changing pages. ModuleView owns the
+    // action buttons and updates them for the current page.
+    auto *modules = m_controller->moduleView();
+    if (inGroup() && m_grid->parentWidget() != modules) {
+        modules->insertPageGrid(m_grid);
+    } else if (!inGroup() && m_grid->parentWidget() == modules) {
+        m_slide->addGrid(m_grid);
+    }
+    m_grid->setVisible((inOverview() || inGroup()) && m_sections->rowCount() > 0);
     m_empty->setVisible(inOverview() && m_sections->rowCount() == 0);
     m_tree->setVisible(m_layout == Tree);
     m_grid->setAccessibleName(m_sections->groupTitle().isEmpty() ? i18n("All Settings") : m_sections->groupTitle());

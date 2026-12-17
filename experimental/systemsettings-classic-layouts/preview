@@ -19,6 +19,8 @@ if [[ $(git --git-dir="$upstream" rev-parse "v$version^{commit}") != "$commit" ]
     exit 1
 fi
 
+sources=(src/ClassicNavigation.{cpp,h} src/GroupSettings.{cpp,h})
+
 # Assemble the regular Oxygen fix first, then add the optional layouts.
 stamp=$(sha256sum "${patches[@]}")
 if [[ ! -f $source_dir/.stamp || $(cat "$source_dir/.stamp") != "$stamp" ]]; then
@@ -29,7 +31,7 @@ if [[ ! -f $source_dir/.stamp || $(cat "$source_dir/.stamp") != "$stamp" ]]; the
     done
     printf '%s\n' "$stamp" > "$source_dir/.stamp"
 fi
-for file in src/ClassicNavigation.{cpp,h}; do
+for file in "${sources[@]}"; do
     cmp -s "$file" "$source_dir/app/${file##*/}" || cp "$file" "$source_dir/app/"
 done
 for file in src/{IconHeader,QuickSwitch,BluetoothSwitch,NetworkSwitch,SoundSwitch,ThunderboltSwitch}.qml; do

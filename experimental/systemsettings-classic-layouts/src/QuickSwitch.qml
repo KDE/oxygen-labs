@@ -17,7 +17,9 @@ Item {
     HoverHandler { id: pointer }
     Rectangle {
         anchors.centerIn: parent
-        width: 8
+        width: 10
+        border.width: 1
+        border.color: control.palette.base
         height: width
         radius: width / 2
         antialiasing: true
