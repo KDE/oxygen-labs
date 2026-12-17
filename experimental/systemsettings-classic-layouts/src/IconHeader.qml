@@ -19,7 +19,11 @@ Kirigami.AbstractApplicationHeader {
     readonly property int fadeDuration: Kirigami.Units.longDuration
     property int inset: 0
     readonly property int slideDuration: Kirigami.Units.longDuration
-    readonly property int columnWidth: 15 * Kirigami.Units.gridUnit
+    property int panelWindowWidth: 0
+    // Leave room for two icons, but give most of the window to the module.
+    readonly property int columnWidth: panelWindowWidth > 0
+        ? Math.min(15 * Kirigami.Units.gridUnit, Math.max(13 * Kirigami.Units.gridUnit, Math.round(panelWindowWidth / 4)))
+        : 15 * Kirigami.Units.gridUnit
 
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -89,11 +93,11 @@ Kirigami.AbstractApplicationHeader {
                     QQC.Label {
                         id: overviewLabel
                         Layout.fillWidth: true
-                        text: !header.overview && header.groupTitle ? header.groupTitle : i18n("Overview")
+                        text: i18n("Overview")
                         elide: Text.ElideRight
                     }
                 }
-                onClicked: header.navigation.back()
+                onClicked: header.navigation.overview()
                 KeyNavigation.right: menuButton
             }
 

@@ -131,10 +131,18 @@ binary and desktop launcher untouched.
 - In Icon View, press **Ctrl+F** and search for Keyboard. Check that results
   appear beside Input Devices without adding a row. Press **Enter** to open
   Keyboard, then **Alt+Home** to return to the overview.
-- Hover over Bluetooth, Sound and Thunderbolt where available. Move from
-  each label onto its switch, then away. Clicking a switch changes a live
-  setting immediately. The switches use the installed BluezQt, Plasma
-  volume and Plasma D-Bus QML modules. They load on demand.
+- Select **Input Devices** in Icon View. The first page should open
+  immediately. Switch pages using the two columns of icons on the left.
+  Widen the window and check that the panel stays narrow. Select
+  **Overview** to return to **All Settings**.
+- With the pointer outside the grid, check the status dots under Bluetooth,
+  Wi-Fi & Internet, Sound and Thunderbolt. Hover over each icon and move
+  down to its switch. Move away to restore the dot. Search for Keyboard,
+  resize the window and clear the search. Check that the dots follow the
+  icons and that faded icons have no active switch. Clicking a switch affects
+  live settings immediately. The network switch controls wired and Wi-Fi
+  networking. The switches use BluezQt, Plasma Network Management, Plasma
+  volume and Plasma D-Bus QML modules.
 
 The layout is stored in `~/.config/systemsettings-classic-layoutsrc`, or
 under `$XDG_CONFIG_HOME` if set. The launcher does not replace the installed

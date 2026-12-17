@@ -37,8 +37,7 @@ public:
     void giveFocus();
     bool inOverview() const;
     bool isIconView() const { return m_layout == Icons; }
-    bool overview();
-    Q_INVOKABLE bool back();
+    Q_INVOKABLE bool overview();
     Q_INVOKABLE void filterIcons(const QString &text);
     Q_INVOKABLE void firstIcon(bool open);
 
@@ -49,7 +48,7 @@ private:
         Sidebar
     };
     bool eventFilter(QObject *watched, QEvent *event) override;
-    bool returnToGrid(bool home);
+    void sizeGrid();
     void choose(Layout layout);
     void layoutHeader();
     void updateWidgets();
@@ -71,6 +70,7 @@ private:
     QLineEdit *m_search;
     QSortFilterProxyModel *m_filter;
     IconSections *m_sections;
+    QWidget *const m_iconPane;
     KCategorizedView *m_grid;
     QTreeView *m_tree;
     QLabel *m_empty;

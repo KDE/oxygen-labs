@@ -11,12 +11,13 @@ index b197a739..513d504c 100644
      SettingsBase.cpp
      SettingsBase.h
      SidebarMode.cpp
-@@ -28,4 +30,9 @@
+@@ -28,4 +30,10 @@
      qml/CategoryItem.qml
      qml/HamburgerMenuButton.qml
 +    qml/IconHeader.qml
 +    qml/QuickSwitch.qml
 +    qml/BluetoothSwitch.qml
++    qml/NetworkSwitch.qml
 +    qml/SoundSwitch.qml
 +    qml/ThunderboltSwitch.qml
      qml/IntroPage.qml

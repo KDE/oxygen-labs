@@ -48,17 +48,20 @@ The preview remembers the choice in `[Main] ActiveView` in
 `$XDG_CONFIG_HOME/systemsettings-classic-layoutsrc`, normally under `~/.config`.
 
 - Icon View shows up to seven icons per section on the landing page.
-  Select a parent such as **Input Devices** to see a second grid with named
-  sections, then select a settings page. The back arrow returns one level at
-  a time. **Alt+Home** returns directly to **All Settings**.
+  Select a group such as **Input Devices** to open its first settings page.
+  A narrow two-column grid on the left lets you switch between pages in the
+  group. Search results open the chosen page directly. **Overview** or
+  **Alt+Home** returns to **All Settings**.
 - With up to 12 matching pages, smaller icons slide out from their parent.
   Neighboring icons move aside to keep the matches on one row. Unrelated
   icons fade and give up space as needed. If a row fills up, the parent
   still opens its full group. Broader searches leave the grid unchanged.
-- Hover over **Bluetooth**, **Sound** or **Thunderbolt** to reveal a switch
-  below the label. Clicking the switch immediately changes Bluetooth power,
-  mutes or unmutes the default sound output, or changes Thunderbolt device
-  authorization. Click the icon or its label to open the full settings page.
+- A dot below **Bluetooth**, **Wi-Fi & Internet**, **Sound** or **Thunderbolt**
+  uses the accent color when active and gray when off or unavailable.
+  Hover over the icon or label to reveal the switch. Clicking it immediately
+  changes Bluetooth power, networking, default output mute or Thunderbolt
+  authorization. Switching off networking disconnects both wired and Wi-Fi
+  connections. Click the icon or label to open its settings.
 - In Classic Tree View, expand a branch to select a page while keeping the tree open.
 - In either classic layout, **Ctrl+F** focuses Search. Press **Enter** to open the
   matching page. In Icon View, an exact page name takes priority over a
