@@ -24,6 +24,22 @@ index b197a739..513d504c 100644
 +    qml/ThunderboltSwitch.qml
      qml/IntroPage.qml
      qml/Main.qml
+@@ -38,1 +48,8 @@
++find_package(KF6Sonnet QUIET)
++find_package(KF6NetworkManagerQt QUIET)
++target_compile_definitions(systemsettings PRIVATE
++    $<$<TARGET_EXISTS:KF6::SonnetCore>:HAVE_SONNET>
++    $<$<TARGET_EXISTS:KF6::NetworkManagerQt>:HAVE_NETWORKMANAGER>
++)
++
+ target_compile_definitions(systemsettings PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
+@@ -45,3 +62,6 @@
+     KF6::KCMUtils
++    KF6::KCMUtilsQuick
++    $<TARGET_NAME_IF_EXISTS:KF6::SonnetCore>
++    $<TARGET_NAME_IF_EXISTS:KF6::NetworkManagerQt>
+     KF6::I18n
+     KF6::IconThemes
 diff --git a/app/SettingsBase.cpp b/app/SettingsBase.cpp
 index 0c5f0e06..8bec6255 100644
 --- a/app/SettingsBase.cpp
@@ -276,9 +292,19 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 -    rootLayout->addItem(d->mLayout);
 +    rootLayout->addLayout(d->mLayout);
      // d->mPageWidget->setPageHeader(d->mCustomHeader);
-@@ -626,4 +626,39 @@
+@@ -626,4 +626,49 @@
  }
 
++QWidget *ModuleView::pageArea() const
++{
++    return d->mPageWidget;
++}
++
++std::shared_ptr<QQmlEngine> ModuleView::qmlEngine() const
++{
++    return d->engine;
++}
++
 +// Group forms participate in the normal Apply, Reset and unsaved changes flow.
 +void ModuleView::showGroup(KCModule *module)
 +{
@@ -288,7 +314,7 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 +    scroll->viewport()->setAutoFillBackground(false);
 +    scroll->setWidget(module->widget());
 +    module->widget()->setAutoFillBackground(false);
-+    auto *page = new KPageWidgetItem(scroll, module->metaData().name());
++    auto *page = new KPageWidgetItem(scroll, i18n("%1 Overview", module->metaData().name()));
 +    page->setHeaderVisible(false);
 +    d->mPages.insert(page, module);
 +    d->mPagesPluginIdMap.insert(page, module->metaData().pluginId());
@@ -319,10 +345,12 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 diff --git a/app/ModuleView.h b/app/ModuleView.h
 --- a/app/ModuleView.h
 +++ b/app/ModuleView.h
-@@ -123,4 +123,7 @@
+@@ -123,4 +123,9 @@
      qreal headerHeight() const;
      void setHeaderHeight(qreal height);
 +    void setHeaderInset(int width);
++    QWidget *pageArea() const;
++    std::shared_ptr<QQmlEngine> qmlEngine() const;
 +    void showGroup(KCModule *module);
 +    void insertPageGrid(QWidget *grid);
 

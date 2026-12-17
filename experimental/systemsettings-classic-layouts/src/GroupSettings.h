@@ -2,6 +2,9 @@
 #pragma once
 
 #include <KCModule>
+#include <functional>
 #include <KPluginMetaData>
 
-KCModule *createGroupSettings(QWidget *parent, const QString &name, const QList<KPluginMetaData> &pages);
+class ModuleView;
+using OpenGroupPage = std::function<void(const QString &)>;
+KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<KPluginMetaData> &pages, OpenGroupPage openPage);

@@ -48,14 +48,16 @@ The preview remembers the choice in `[Main] ActiveView` in
 `$XDG_CONFIG_HOME/systemsettings-classic-layoutsrc`, normally under `~/.config`.
 
 - Icon View shows up to seven icons per section on the landing page.
-  Open a group to see frequently used controls above a grid of all its
-  pages. **Input Devices**, **Window Management**, **Search** and
-  **Startup & Session** have compact forms when the relevant settings are
-  available. Other groups show their primary settings page above the grid.
-  Select an icon to change the settings above the grid. The action buttons
-  for the selected page appear below the icons. When a group has a compact
-  form, the back arrow returns to it. **Overview** or **Alt+Home** returns
-  to **All Settings**.
+  Every group opens its own compact overview above the icon grid. For
+  example, **Text & Fonts** lets you change general, fixed-width and menu
+  fonts. **Default Applications** lets you choose a browser, email client,
+  file manager and PDF reader. Tasks that need a full editor open the
+  corresponding page. Available controls depend on installed modules and
+  hardware.
+  Select a different icon to slide the settings in from that direction.
+  The grid stays in place with the active page's action buttons below.
+  The back arrow returns to the group overview. **Overview** or **Alt+Home**
+  returns to **All Settings**.
 - With up to 12 matching pages, smaller icons slide out from their parent.
   Neighboring icons move aside to keep the matches on one row. Unrelated
   icons fade and give up space as needed. If a row fills up, the parent

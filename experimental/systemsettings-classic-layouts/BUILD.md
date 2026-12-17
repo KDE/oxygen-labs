@@ -45,7 +45,9 @@ Use a Plasma 6 desktop with the System Settings runtime and its settings
 modules. The source requires a C++20 compiler, CMake 3.16 or later, Qt 6.11
 or later, KDE Frameworks and Extra CMake Modules 6.30 or later, and Plasma
 Activities 6.8 or later. You also need Bash, Git, Ninja, GNU tar, patch,
-gettext, sha256sum and cmp.
+gettext, sha256sum and cmp. Install Sonnet and NetworkManagerQt development
+files to include spelling and networking controls in the group overviews.
+The full settings pages also work without these optional build dependencies.
 
 On Manjaro or Arch Linux, the following command checks the package names
 used for this build. Install missing packages with your package manager.
@@ -60,6 +62,8 @@ pacman -Q bash coreutils diffutils git tar patch gettext gcc cmake ninja \
 ```
 
 The `oxygen` package provides the Oxygen widget style and colour scheme.
+Run `SYSTEMSETTINGS_PREVIEW_ICONS=1 ./preview --system-style` to open
+Icon View once without changing the saved layout.
 The preview uses your active Plasma icon theme in every layout. To use
 your desktop's widget style and colours too, run `./preview --system-style`.
 
@@ -135,9 +139,15 @@ binary and desktop launcher untouched.
   check the common settings, change a value and use **Reset**. Select
   **Touchpad**, then **Mouse**. Only the settings above the grid should
   change. Use the back arrow to return to the common settings.
-- In **Text & Fonts**, switch between **Fonts** and **Font Management**.
-  Check that the grid uses the same section heading and spacing as the
-  overview and that each page's action buttons appear below it.
+- In **Text & Fonts**, check that the group opens with three font choices.
+  Open **Fonts**, then **Font Management**. The second page should slide
+  in from the right and **Fonts** should return from the left. Check that
+  the icon grid stays put and the action row remains below it.
+- In **Date & Time**, choose fixed times, then use **Reset**. Check that
+  the time fields follow the selected mode. Open the **Date & Time** icon
+  and check that the full editor opens even though its title matches the group.
+- Repeat at a narrow width, with animations disabled and with a pending
+  edit. Cancelling a page change should retain both the edit and selection.
 - In **Colors & Themes**, shrink the window and scroll to the second row
   of icons. Open a page and check that its icon remains visible. Repeat
   with a dark color scheme using `./preview --system-style`.

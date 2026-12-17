@@ -1128,6 +1128,100 @@ private:
     int m_resumeTime = 0;
 };
 
+// Keep the interactive grid and button row stationary. The incoming page
+// stays live, including QQuickWidgets that composite over ordinary widgets.
+class GroupPageSlide final : public QLabel
+{
+public:
+    explicit GroupPageSlide(ModuleView *view)
+        : QLabel(view)
+        , m_view(view)
+        , m_page(view->pageArea())
+    {
+        hide();
+        setAutoFillBackground(true);
+        setAlignment(Qt::AlignLeft | Qt::AlignTop);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_page->installEventFilter(this);
+        m_view->installEventFilter(this);
+        m_motion.setEndValue(0);
+        m_motion.setEasingCurve(QEasingCurve::InOutCubic);
+        connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            if (m_distance) {
+                position(value.toInt());
+            }
+        });
+        connect(&m_motion, &QVariantAnimation::finished, this, &GroupPageSlide::finish);
+    }
+
+    void capture(int duration)
+    {
+        finish();
+        if (duration <= 1 || !m_view->isVisible()) {
+            return;
+        }
+        m_motion.setDuration(duration);
+        // The QML title is part of the page, the QWidget title is separate.
+        // Leave both out of the outgoing snapshot.
+        auto area = m_page->geometry();
+        area.setTop(qMax(area.top(), qRound(m_view->headerHeight())));
+        setPixmap(m_view->grab(area));
+        setGeometry(area);
+        raise();
+        show();
+    }
+
+    void start(bool fromRight)
+    {
+        if (isHidden()) {
+            return;
+        }
+        m_view->layout()->activate();
+        m_distance = fromRight ? width() : -width();
+        position(m_distance);
+        m_motion.setStartValue(m_distance);
+        m_motion.start();
+    }
+
+    void finish()
+    {
+        m_motion.stop();
+        if (m_distance) {
+            m_distance = 0;
+            position(0);
+        }
+        hide();
+        clear();
+    }
+
+protected:
+    bool eventFilter(QObject *target, QEvent *event) override
+    {
+        if (target == m_view && (event->type() == QEvent::Resize || event->type() == QEvent::Hide)) {
+            finish();
+        } else if (target == m_page && m_distance && event->type() == QEvent::Move && m_page->x() != m_offset) {
+            // A newly loaded KCM can trigger a second layout pass as its
+            // size hints settle. Keep it at the current animation position.
+            m_page->move(m_offset, m_page->y());
+        }
+        return QLabel::eventFilter(target, event);
+    }
+
+private:
+    void position(int offset)
+    {
+        m_offset = offset;
+        m_page->move(offset, m_page->y());
+        move(offset - m_distance, y());
+    }
+
+    ModuleView *const m_view;
+    QWidget *const m_page;
+    QVariantAnimation m_motion;
+    int m_distance = 0;
+    int m_offset = 0;
+};
+
 ClassicNavigation::ClassicNavigation(SidebarMode *controller,
                                      QVBoxLayout *window,
                                      QHBoxLayout *content,
@@ -1143,6 +1237,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     , m_layouts(new QActionGroup(this))
     , m_iconHeader(new QQuickWidget(sidebar->engine(), window->parentWidget()))
     , m_slide(new IconPageSlide(window, content, m_iconHeader))
+    , m_groupSlide(new GroupPageSlide(controller->moduleView()))
     , m_search(new QLineEdit(m_toolbar))
     , m_filter(new ClassicFilter(controller))
     , m_grid(new IconGrid(sidebar->engine()))
@@ -1181,7 +1276,9 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     });
     auto configure = menuButton(m_toolbar, u"configure"_s, i18n("Configure"));
 
-    const auto saved = layoutConfig().readEntry("ActiveView", u"systemsettings_icon_mode"_s);
+    const auto saved = qEnvironmentVariableIsSet("SYSTEMSETTINGS_PREVIEW_ICONS")
+        ? u"systemsettings_icon_mode"_s
+        : layoutConfig().readEntry("ActiveView", u"systemsettings_icon_mode"_s);
     const auto addLayout = [this, &saved](Layout layout, const QString &key, const QString &text) {
         auto action = m_layouts->addAction(text);
         action->setCheckable(true);
@@ -1337,13 +1434,13 @@ bool ClassicNavigation::overview()
     if (!modules->resolveChanges()) {
         return false;
     }
+    m_groupSlide->finish();
     const auto group = m_sections->groupPage();
     const auto previous = isIconView() && (m_hasPage || group.isValid()) ? m_slide->capture() : QPixmap();
     modules->closeModules();
     modules->hide();
     m_page = QModelIndex();
     m_hasPage = false;
-    m_hasCommonSettings = false;
     m_layout = Icons;
     if (group.isValid()) {
         m_sections->setGroup({});
@@ -1367,17 +1464,17 @@ void ClassicNavigation::choose(Layout layout)
     if (layout == m_layout) {
         return;
     }
-    if (m_hasCommonSettings && !m_page.isValid() && !overview()) {
+    if (inGroup() && !m_page.isValid() && !overview()) {
         updateWidgets();
         return;
     }
+    m_groupSlide->finish();
     m_slide->finish();
     if (layout == Icons && !overview()) {
         updateWidgets();
         return;
     }
     m_layout = layout;
-    m_hasCommonSettings = false;
     m_sections->setGroup({});
     m_search->clear();
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
@@ -1393,7 +1490,7 @@ void ClassicNavigation::choose(Layout layout)
 
 void ClassicNavigation::back()
 {
-    if (inGroup() && m_hasCommonSettings && m_page.isValid()) {
+    if (inGroup() && m_page.isValid()) {
         openGroup(m_sections->groupPage());
     } else {
         overview();
@@ -1406,13 +1503,16 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
     if (!modules->resolveChanges()) {
         return;
     }
+    m_groupSlide->finish();
     const bool forward = inOverview();
     const auto previous = forward ? m_slide->capture() : QPixmap();
+    if (!forward) {
+        m_groupSlide->capture(m_iconHeader->rootObject()->property("slideDuration").toInt());
+    }
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
     m_sections->setGroup(group);
     modules->closeModules();
     m_page = QModelIndex();
-    m_hasCommonSettings = false;
     QList<KPluginMetaData> pages;
     for (int row = 0; row < m_sections->rowCount(); ++row) {
         const auto page = m_sections->index(row, 0).data(IconSections::MenuIndexRole).toModelIndex();
@@ -1420,23 +1520,31 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
             pages.append(item->metaData());
         }
     }
-    if (auto *form = createGroupSettings(modules, m_sections->groupTitle(), pages)) {
-        m_hasPage = true;
-        m_hasCommonSettings = true;
-        modules->showGroup(form);
-        updateWidgets();
-    } else {
-        // Keep the native primary page for groups with specialized editors.
-        loadPage(m_sections->groupPage());
-    }
+    auto openChild = [this](const QString &id) {
+        for (int row = 0; inGroup() && row < m_grid->model()->rowCount(); ++row) {
+            const auto idx = m_grid->model()->index(row, 0);
+            const auto page = idx.data(IconSections::MenuIndexRole).toModelIndex();
+            auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>();
+            if (item && item->metaData().pluginId() == id) {
+                activate(idx);
+                return;
+            }
+        }
+    };
+    m_hasPage = true;
+    modules->showGroup(createGroupSettings(modules, m_sections->groupTitle(), pages, openChild));
+    updateWidgets();
     if (forward) {
         m_grid->scrollToTop();
         m_slide->start(previous, true);
+    } else {
+        m_groupSlide->start(m_grid->isRightToLeft());
     }
 }
 
 void ClassicNavigation::activate(QModelIndex index)
 {
+    const auto clicked = index;
     if (index.model() == m_grid->model()) {
         if (!(index.flags() & Qt::ItemIsEnabled)) {
             return;
@@ -1458,7 +1566,25 @@ void ClassicNavigation::activate(QModelIndex index)
         QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
         m_sections->setGroup(group);
     }
-    loadPage(index);
+    if (inGroup() && clicked.model() == m_grid->model()) {
+        // The grid already selected the clicked icon. Use the loaded page
+        // as the origin, including when a previous change was cancelled.
+        const auto old = activeIcon();
+        if (clicked != old) {
+            m_slide->finish();
+            const auto before = m_page;
+            m_groupSlide->capture(m_iconHeader->rootObject()->property("slideDuration").toInt());
+            const bool fromRight = (clicked.row() > old.row()) != m_grid->isRightToLeft();
+            loadPage(index);
+            if (m_page != before) {
+                m_groupSlide->start(fromRight);
+            } else {
+                m_groupSlide->finish();
+            }
+        }
+    } else {
+        loadPage(index);
+    }
     if (fromHome && !inOverview()) {
         m_slide->start(previous, true);
     }
@@ -1492,6 +1618,18 @@ void ClassicNavigation::pageOpened(QModelIndex index)
     updateWidgets();
 }
 
+QModelIndex ClassicNavigation::activeIcon() const
+{
+    const auto page = m_filter->mapFromSource(m_page);
+    for (int row = 0; page.isValid() && row < m_grid->model()->rowCount(); ++row) {
+        const auto idx = m_grid->model()->index(row, 0);
+        if (idx.data(IconSections::MenuIndexRole).toModelIndex() == page) {
+            return idx;
+        }
+    }
+    return {};
+}
+
 void ClassicNavigation::selectPage()
 {
     if (!m_page.isValid()) {
@@ -1502,13 +1640,9 @@ void ClassicNavigation::selectPage()
     }
     const auto page = m_filter->mapFromSource(m_page);
     if (inGroup()) {
-        for (int row = 0; row < m_grid->model()->rowCount(); ++row) {
-            const auto idx = m_grid->model()->index(row, 0);
-            if (idx.data(IconSections::MenuIndexRole).toModelIndex() == page) {
-                m_grid->setCurrentIndex(idx);
-                m_grid->scrollTo(idx, QAbstractItemView::EnsureVisible);
-                break;
-            }
+        if (const auto idx = activeIcon(); idx.isValid()) {
+            m_grid->setCurrentIndex(idx);
+            m_grid->scrollTo(idx, QAbstractItemView::EnsureVisible);
         }
     } else if (m_layout == Tree && page.isValid()) {
         m_tree->expand(page.parent());
@@ -1596,7 +1730,7 @@ void ClassicNavigation::layoutHeader()
     auto header = m_iconHeader->rootObject();
     auto host = m_iconHeader->parentWidget();
     const int height = qRound(m_controller->headerHeight());
-    header->setProperty("groupTitle", m_hasCommonSettings && m_page.isValid() ? m_sections->groupTitle() : QString());
+    header->setProperty("groupTitle", inGroup() && m_page.isValid() ? m_sections->groupTitle() : QString());
     const int column = header->property("columnWidth").toInt();
     sizeGrid();
     const int width = inOverview() ? host->width() : column;

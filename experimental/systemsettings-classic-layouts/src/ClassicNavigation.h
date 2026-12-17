@@ -19,6 +19,7 @@ class QTreeView;
 class QVBoxLayout;
 class SidebarMode;
 class IconPageSlide;
+class GroupPageSlide;
 class IconSections;
 
 // The three layouts share the same ModuleView, menu and unsaved changes handling.
@@ -57,6 +58,7 @@ private:
     void updateWidgets();
     void activate(QModelIndex index);
     void loadPage(QModelIndex index);
+    QModelIndex activeIcon() const;
     void selectPage();
     QModelIndex bestIcon() const;
 
@@ -67,11 +69,11 @@ private:
     QPersistentModelIndex m_page;
     Layout m_layout = Icons;
     bool m_hasPage = false;
-    bool m_hasCommonSettings = false;
     QToolBar *m_toolbar;
     QActionGroup *m_layouts;
     QQuickWidget *m_iconHeader;
     IconPageSlide *const m_slide;
+    GroupPageSlide *const m_groupSlide;
     QLineEdit *m_search;
     QSortFilterProxyModel *m_filter;
     IconSections *m_sections;
