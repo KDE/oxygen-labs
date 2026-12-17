@@ -32,6 +32,9 @@ fi
 for file in src/ClassicNavigation.{cpp,h}; do
     cmp -s "$file" "$source_dir/app/${file##*/}" || cp "$file" "$source_dir/app/"
 done
+for file in src/{IconHeader,QuickSwitch,BluetoothSwitch,SoundSwitch,ThunderboltSwitch}.qml; do
+    cmp -s "$file" "$source_dir/app/qml/${file##*/}" || cp "$file" "$source_dir/app/qml/"
+done
 if [[ ! -f $build_dir/build.ninja || $source_dir/.stamp -nt $build_dir/build.ninja ]]; then
     cmake -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 fi

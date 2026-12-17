@@ -19,7 +19,7 @@ settings modules, so **applying changes affects your desktop**.
 See [BUILD.md](BUILD.md) for the build commands, Manjaro dependencies,
 offline archive instructions and verification steps.
 
-![Icon View with five groups of settings, Oxygen icons and an Oxygen title bar](oxygen-overview.png)
+![Earlier Icon View with the original toolbar and five groups of settings](oxygen-overview.png)
 
 All three screenshots use the **Oxygen icon theme** and KWin's **Oxygen
 window decoration**, with round buttons and the soft shadow Oxygen uses for
@@ -41,16 +41,28 @@ System Settings. Starting it does not install files or change the desktop theme.
 | `./preview kcm_fonts` | Go directly to the Fonts page |
 | `./preview --build-only` | Prepare the local build without launching it |
 
-Open **Configure** to choose Icon View, Classic Tree View or Sidebar View.
-In Sidebar View, the same choices appear in the menu beside Search.
+Use the menu beside Search in Icon View or Sidebar View to switch layouts.
+On an open Icon View page, the menu stays beside **Overview** and the
+module title shares the same row. Classic Tree View keeps **Configure**.
 The preview remembers the choice in `[Main] ActiveView` in
 `$XDG_CONFIG_HOME/systemsettings-classic-layoutsrc`, normally under `~/.config`.
 
-- In Icon View, select an icon to open a page. For multi-page groups, use the
-  list on the left. **Overview** or **Alt+Home** returns to the grid.
+- Icon View shows up to seven icons per section on the landing page.
+  Select a parent such as **Input Devices** to see a second grid with named
+  sections, then select a settings page. The back arrow returns one level at
+  a time. **Alt+Home** returns directly to **All Settings**.
+- With up to 12 matching pages, smaller icons slide out from their parent.
+  Neighboring icons move aside to keep the matches on one row. Unrelated
+  icons fade and give up space as needed. If a row fills up, the parent
+  still opens its full group. Broader searches leave the grid unchanged.
+- Hover over **Bluetooth**, **Sound** or **Thunderbolt** to reveal a switch
+  below the label. Clicking the switch immediately changes Bluetooth power,
+  mutes or unmutes the default sound output, or changes Thunderbolt device
+  authorization. Click the icon or its label to open the full settings page.
 - In Classic Tree View, expand a branch to select a page while keeping the tree open.
 - In either classic layout, **Ctrl+F** focuses Search. Press **Enter** to open the
-  first matching page. Search includes the keywords supplied by each module.
+  matching page. In Icon View, an exact page name takes priority over a
+  keyword match. Search includes the keywords supplied by each module.
 
 ![Classic Tree View with Text & Fonts expanded and the Fonts page open](oxygen-tree.png)
 
@@ -65,7 +77,9 @@ Edit [the navigation code](src/ClassicNavigation.cpp) and
 assembles a disposable source tree and rebuilds changed files.
 The build uses installed category metadata. The mapping to five historic
 sections is an approximation for today's modules, with unknown groups placed
-in System Administration. A page may use its own Qt Quick styling or icons.
+in System Administration. If additional modules would exceed seven icons in
+a section, the last icon groups the remaining pages under **More Settings**.
+A page may use its own Qt Quick styling or icons.
 Window borders and title bars remain under the control of the window manager.
 
 ## Oxygen in regular System Settings

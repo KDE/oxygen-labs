@@ -11,6 +11,16 @@ index b197a739..513d504c 100644
      SettingsBase.cpp
      SettingsBase.h
      SidebarMode.cpp
+@@ -28,4 +30,9 @@
+     qml/CategoryItem.qml
+     qml/HamburgerMenuButton.qml
++    qml/IconHeader.qml
++    qml/QuickSwitch.qml
++    qml/BluetoothSwitch.qml
++    qml/SoundSwitch.qml
++    qml/ThunderboltSwitch.qml
+     qml/IntroPage.qml
+     qml/Main.qml
 diff --git a/app/SettingsBase.cpp b/app/SettingsBase.cpp
 index 0c5f0e06..8bec6255 100644
 --- a/app/SettingsBase.cpp
@@ -59,11 +69,11 @@ index 0c5f0e06..8bec6255 100644
 +    connect(view, &SidebarMode::viewChanged, this, updateBugActions);
 +    updateBugActions();
 +
-+    // Give the classic overview room for ten columns on a typical desktop.
++    // Give the classic overview room for seven columns on a typical desktop.
 +    if (m_mode == SidebarMode::SystemSettings && moduleView->isHidden()) {
 +        const auto available = QGuiApplication::primaryScreen()->availableSize() * 0.9;
 +        const int em = fontMetrics().height();
-+        resize(QSize(qMax(96, qRound(em * 5.5)) * 10 + 48, 390 + em * 20).boundedTo(available));
++        resize(QSize(qMax(96, 8 * em) * 7 + 48, 390 + em * 20).boundedTo(available));
 +    }
      show();
  }
@@ -112,7 +122,17 @@ index 414ce7cd..b00410e8 100644
      const QStringList actionList{QStringLiteral("highlight_changes"),
                                   QStringLiteral("show_irrelevant_modules"),
                                   QStringLiteral("report_bug_in_current_module"),
-@@ -318,6 +328,9 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList
+@@ -287,4 +297,9 @@
+     }
+
++    if (d->navigation && d->navigation->isIconView()) {
++        menu->addSeparator();
++        menu->addAction(action(QStringLiteral("quit_action")));
++    }
++
+     menu->winId();
+     menu->windowHandle()->setTransientParent(d->quickWidget->window()->windowHandle());
+@@ -318,6 +333,9 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList
      d->moduleView->closeModules();
  
      d->moduleView->loadModule(activeModule, args);
@@ -122,7 +142,7 @@ index 414ce7cd..b00410e8 100644
  
      if (activeModule.model() == d->categorizedModel) {
          const int newCategoryRow = activeModule.row();
-@@ -638,7 +651,15 @@ void SidebarMode::initWidget()
+@@ -638,7 +656,15 @@ void SidebarMode::initWidget()
  
      d->mainLayout->addWidget(d->quickWidget);
      d->moduleView->hide();
@@ -139,7 +159,7 @@ index 414ce7cd..b00410e8 100644
  
      if (!startupModule().isEmpty()) {
          initPlaceHolderWidget();
-@@ -734,7 +755,11 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
+@@ -734,7 +760,11 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
  
  void SidebarMode::giveFocus()
  {
@@ -245,3 +265,31 @@ index 64abe539..bcb79a79 100644
    <group name="systemsettings_sidebar_mode">
      <entry name="HighlightNonDefaultSettings" type="Bool">
        <label>Highlight Changed Settings</label>
+diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
+--- a/app/ModuleView.cpp
++++ b/app/ModuleView.cpp
+@@ -626,4 +626,15 @@
+ }
+
++// Standalone icon pages share the title row with the navigation controls.
++// Only inset the header, leaving the full width for the settings below.
++void ModuleView::setHeaderInset(int width)
++{
++    auto margins = d->mCustomHeader->contentsMargins();
++    const int right = style()->pixelMetric(QStyle::PM_LayoutRightMargin);
++    margins.setLeft(isRightToLeft() ? 18 : 18 + width);
++    margins.setRight(isRightToLeft() ? right + width : right);
++    d->mCustomHeader->setContentsMargins(margins);
++}
++
+ void ModuleView::setHeaderHeight(qreal height)
+ {
+diff --git a/app/ModuleView.h b/app/ModuleView.h
+--- a/app/ModuleView.h
++++ b/app/ModuleView.h
+@@ -123,4 +123,5 @@
+     qreal headerHeight() const;
+     void setHeaderHeight(qreal height);
++    void setHeaderInset(int width);
+
+     void setActiveModule(const QString &pluginId);

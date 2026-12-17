@@ -122,11 +122,19 @@ binary and desktop launcher untouched.
   or another category with subpages, then select **Back** and **Quick Settings**.
   Search and Back should slide over a stationary gradient. Widen the window
   to show both columns and check that the glow stays centred on the window.
-- Open **Configure** and switch between Icon View, Classic Tree View and
-  Sidebar View. In Sidebar View use the menu next to Search. Restart the
-  preview to check that it remembers your choice.
-- In Icon View, press **Ctrl+F**, search for Fonts, press **Enter**, then
-  press **Alt+Home** to return to the overview.
+- Switch layouts using the menu next to Search in Icon View and Sidebar
+  View, or **Configure** in Classic Tree View. Restart the preview to
+  check that it remembers your choice.
+- In Icon View, open Animations, Spell Check and Screen Edges. Check that
+  **Overview**, the menu and the module title share a single row. Resize
+  the window and switch to Sidebar View to check the title position.
+- In Icon View, press **Ctrl+F** and search for Keyboard. Check that results
+  appear beside Input Devices without adding a row. Press **Enter** to open
+  Keyboard, then **Alt+Home** to return to the overview.
+- Hover over Bluetooth, Sound and Thunderbolt where available. Move from
+  each label onto its switch, then away. Clicking a switch changes a live
+  setting immediately. The switches use the installed BluezQt, Plasma
+  volume and Plasma D-Bus QML modules. They load on demand.
 
 The layout is stored in `~/.config/systemsettings-classic-layoutsrc`, or
 under `$XDG_CONFIG_HOME` if set. The launcher does not replace the installed
