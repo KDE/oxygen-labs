@@ -115,10 +115,10 @@ ItemDelegate {
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
 
-            opacity: delegate.showArrow ? 0.7 : 0.0
+            opacity: 0.7
             source: LayoutMirroring.enabled ? "go-next-symbolic-rtl" : "go-next-symbolic"
             selected: delegate.selected
-            visible: !delegate.auxiliaryAction?.visible ?? true
+            visible: delegate.showArrow && !delegate.auxiliaryAction?.visible
         }
     }
 }

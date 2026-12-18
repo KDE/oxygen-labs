@@ -235,11 +235,9 @@ Kirigami.ScrollablePage {
             }
 
             showArrow: {
-                if (!isCategory) {
+                // Only the standard Plasma list mixes groups with standalone pages.
+                if (mainColumn.navigation || !isCategory) {
                     return false;
-                }
-                if (mainColumn.navigation && !mainColumn.searchMode) {
-                    return true;
                 }
                 const modelIndex = delegate.ListView.view.model.index(index, 0)
                 return delegate.ListView.view.model.rowCount(modelIndex) > 1
