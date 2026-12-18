@@ -18,11 +18,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <utility>
 
 #include <QActionGroup>
 #include <QApplication>
 #include <QBoxLayout>
 #include <QElapsedTimer>
+#include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -33,7 +36,9 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
-#include <QScreen>
+#include <QQuickWindow>
+#include <QSGSimpleTextureNode>
+#include <QThread>
 #include <QShortcut>
 #include <QStyleOptionFocusRect>
 #include <QStyledItemDelegate>
@@ -1023,145 +1028,267 @@ QMenu *menuButton(QToolBar *bar, const QString &icon, const QString &label)
     bar->addWidget(button);
     return menu;
 }
+}
 
-// A KCM can run synchronous setup on the GUI thread. Present the first
-// moving frame before entering that code, without pumping input events.
-void startSlide(QVariantAnimation &motion, QWidget *host, int resumeTime = 0)
+// Only immutable pictures cross into the scene graph. The native child
+// surface has its own render loop, so loading a KCM on the GUI thread
+// cannot stall a slide halfway through it.
+class SlidePicture final : public QQuickItem
 {
-    motion.setEasingCurve(QEasingCurve::InOutQuad);
-    motion.start();
-    const auto refresh = host->screen()->refreshRate();
-    const int firstFrame = qRound(1000.0 / (refresh > 0 ? refresh : 60.0));
-    motion.setCurrentTime(resumeTime ? resumeTime : qMin(firstFrame, motion.duration() / 4));
-    host->repaint();
-}
-}
+    class Frame final : public QSGNode
+    {
+    public:
+        Frame(QQuickWindow *window, const QImage &from, const QImage &to, int duration, int direction, bool returning)
+            : m_window(window)
+            , m_duration(duration)
+            , m_direction(direction)
+            , m_returning(returning)
+        {
+            auto layer = [this](const QImage &image) {
+                auto *node = new QSGSimpleTextureNode;
+                node->setTexture(m_window->createTextureFromImage(image));
+                node->setOwnsTexture(true);
+                node->setRect(0, 0, m_window->width(), m_window->height());
+                appendChildNode(node);
+                return node;
+            };
+            m_background = layer(to);
+            m_previous = layer(from);
+            setFlag(UsePreprocess);
+            m_time.start();
+        }
 
-// Keep the incoming page live. The outgoing frame lives only until the slide
-// ends, so going back can still close the KCM immediately after resolveChanges().
+        void preprocess() override
+        {
+            if (m_done) {
+                return;
+            }
+            const auto progress = qMin(1.0, m_time.elapsed() / qreal(m_duration));
+            const auto size = m_previous->rect().size();
+            const int shift = m_direction * qRound(size.width() * m_curve.valueForProgress(progress));
+            m_previous->setRect(QRectF(QPointF(shift, 0), size));
+            if (m_returning) {
+                m_background->setRect(QRectF(QPointF(shift - m_direction * size.width(), 0), size));
+            }
+            if (progress < 1.0) {
+                // A render-thread update only requests another frame. No
+                // QML binding, QWidget or input processing is needed here.
+                m_window->update();
+            } else {
+                m_done = true;
+                QMetaObject::invokeMethod(m_window, &QWindow::hide, Qt::QueuedConnection);
+            }
+        }
+
+    private:
+        QQuickWindow *const m_window;
+        const int m_duration;
+        const int m_direction;
+        const bool m_returning;
+        const QEasingCurve m_curve{QEasingCurve::InOutQuad};
+        QElapsedTimer m_time;
+        QSGSimpleTextureNode *m_background;
+        QSGSimpleTextureNode *m_previous;
+        bool m_done = false;
+    };
+
+public:
+    SlidePicture(QQuickWindow *surface, QImage from, QImage to, int duration, int direction, bool returning)
+        : QQuickItem(surface->contentItem())
+        , m_from(std::move(from))
+        , m_to(std::move(to))
+        , m_duration(duration)
+        , m_direction(direction)
+        , m_returning(returning)
+    {
+        setSize(surface->size());
+        setFlag(ItemHasContents);
+    }
+
+private:
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
+    {
+        return old ? old : new Frame(window(), m_from, m_to, m_duration, m_direction, m_returning);
+    }
+
+    const QImage m_from;
+    const QImage m_to;
+    const int m_duration;
+    const int m_direction;
+    const bool m_returning;
+};
+
 class IconPageSlide final : public QVBoxLayout
 {
 public:
     IconPageSlide(QVBoxLayout *window, QHBoxLayout *content, QQuickWidget *header)
-        : m_page(new QWidget(window->parentWidget()))
+        : m_body(new QWidget(window->parentWidget()))
         , m_header(header)
-        , m_previous(new QLabel(window->parentWidget()))
     {
         window->removeItem(content);
         window->addLayout(this, 1);
         setContentsMargins(0, 0, 0, 0);
-        // Translating the layout itself would shrink offscreen widgets at
-        // the left edge, causing the icons and forms to reflow on every frame.
-        auto *column = new QVBoxLayout(m_page);
-        column->setContentsMargins(0, 0, 0, 0);
-        column->setSpacing(0);
-        m_body = new QWidget(m_page);
         m_body->setLayout(content);
-        column->addWidget(m_body, 1);
-        addWidget(m_page);
-        m_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
-        m_previous->hide();
-        m_motion.setEndValue(0);
-        connect(&m_motion, &QVariantAnimation::valueChanged, this, [this] {
-            positionPages();
-        });
-        connect(&m_motion, &QVariantAnimation::finished, this, &IconPageSlide::finish);
-    }
-
-    QAbstractAnimation *animation()
-    {
-        return &m_motion;
+        addWidget(m_body, 1);
     }
 
     void addGrid(QWidget *grid)
     {
-        m_page->layout()->addWidget(grid);
+        addWidget(grid);
     }
 
     void showBody(bool visible)
     {
-        m_leavingGrid = false;
         m_body->setVisible(visible);
     }
 
-    QPixmap capture()
+    bool running() const
     {
-        // The curve is symmetric. Reversing mid-slide should resume at the
-        // same position instead of jumping all the way to the other page.
-        m_resumeTime = m_distance ? m_motion.duration() - m_motion.currentTime() : 0;
-        finish();
-        const int duration = m_header->rootObject()->property("slideDuration").toInt();
-        if (duration <= 1 || m_resumeTime >= duration || !parentWidget()->isVisible()) {
-            return {};
-        }
-        m_motion.setDuration(duration);
-        return parentWidget()->grab();
+        return m_surface;
     }
 
-    void start(const QPixmap &previous, bool forward)
+    int duration() const
     {
-        if (previous.isNull()) {
+        return m_header->rootObject()->property("slideDuration").toInt();
+    }
+
+    QPixmap captureForBack() const
+    {
+        return duration() > 1 && parentWidget()->isVisible() ? parentWidget()->grab() : QPixmap();
+    }
+
+    void open(QWidget *pane, QRect area, bool forward, std::function<void()> load)
+    {
+        finish();
+        if (!pane) {
+            pane = parentWidget();
+            area = pane->rect();
+        }
+        if (duration() <= 1 || !pane->isVisible() || area.isEmpty()) {
+            load();
             return;
         }
-        auto *host = parentWidget();
-        m_distance = (forward != host->isRightToLeft() ? 1 : -1) * host->width();
-        m_previous->setPixmap(previous);
-        m_previous->setGeometry(host->rect());
-        m_previous->show();
-        m_motion.setStartValue(m_distance);
-        // Until the incoming page replaces the grid, keep that live
-        // grid offscreen. Hiding it here would also move keyboard focus.
-        m_leavingGrid = forward;
-        startSlide(m_motion, host, m_resumeTime);
-        positionPages();
+        const auto previous = pane->grab(area);
+        // Keep the new pane empty. Take the window style from the same
+        // position, without rendering any of the previous child widgets.
+        auto *top = pane->window();
+        const QRect source(pane->mapTo(top, area.topLeft()), area.size());
+        QPixmap background(previous.size());
+        background.setDevicePixelRatio(previous.devicePixelRatio());
+        background.fill(Qt::transparent);
+        top->render(&background, {}, QRegion(source), QWidget::DrawWindowBackground);
+        play(source, previous, background, forward, std::move(load));
+    }
+
+    void back(const QPixmap &previous)
+    {
+        if (!previous.isNull()) {
+            auto *host = parentWidget();
+            host->layout()->activate();
+            const auto grid = host->grab();
+            // The grid is ready before the native slide surface presents
+            // its first frame. Keep the outgoing picture in place until
+            // then, including over the header and switches in Qt Quick.
+            m_cover = new QLabel(host);
+            m_cover->setPixmap(previous);
+            m_cover->setGeometry(host->rect());
+            m_cover->setAttribute(Qt::WA_TransparentForMouseEvents);
+            for (auto *quick : host->findChildren<QQuickWidget *>()) {
+                if (quick->isVisible() && quick->testAttribute(Qt::WA_AlwaysStackOnTop)) {
+                    auto *scene = quick->quickWindow()->contentItem();
+                    m_hiddenScenes.append({scene, scene->opacity()});
+                    scene->setOpacity(0);
+                }
+            }
+            m_cover->show();
+            m_cover->raise();
+            play(QRect(host->mapTo(host->window(), QPoint()), host->size()), previous, grid, false, {});
+        }
     }
 
     void finish()
     {
-        if (!m_distance) {
-            return;
-        }
-        m_motion.stop();
-        m_distance = 0;
-        m_leavingGrid = false;
-        m_previous->hide();
-        m_previous->clear();
-        positionPages();
-    }
-
-    void setGeometry(const QRect &rect) override
-    {
-        QLayout::setGeometry(rect);
-        if (m_distance && rect.size() != m_previous->size()) {
-            finish();
-        } else {
-            positionPages();
+        m_load = {};
+        if (m_surface) {
+            m_surface->hide();
         }
     }
 
-    void positionPages()
-    {
-        if (!geometry().isValid()) {
-            return;
-        }
-        const int position = m_distance ? m_motion.currentValue().toInt() : 0;
-        const int offset = m_leavingGrid ? m_distance : position;
-        m_page->setGeometry(contentsRect().translated(offset, 0));
-        m_header->move(offset + (parentWidget()->isRightToLeft() ? parentWidget()->width() - m_header->width() : 0), 0);
-        if (m_distance) {
-            m_previous->move(position - m_distance, 0);
-        }
-    }
+    std::function<void()> onFinished;
 
 private:
-    QWidget *const m_page;
-    QWidget *m_body;
+    void removeCover()
+    {
+        if (!m_cover) {
+            return;
+        }
+        m_cover->hide();
+        m_cover->deleteLater();
+        m_cover = nullptr;
+        for (const auto &[scene, opacity] : std::as_const(m_hiddenScenes)) {
+            if (scene) {
+                scene->setOpacity(opacity);
+            }
+        }
+        m_hiddenScenes.clear();
+    }
+
+    void play(const QRect &area, const QPixmap &from, const QPixmap &to, bool forward, std::function<void()> load)
+    {
+        auto *surface = new QQuickWindow(parentWidget()->window()->windowHandle());
+        m_surface = surface;
+        m_load = std::move(load);
+        surface->setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::WindowTransparentForInput);
+        surface->setGeometry(area);
+        const int sign = forward != parentWidget()->isRightToLeft() ? -1 : 1;
+        const bool returning = !m_load;
+        new SlidePicture(surface, from.toImage(), to.toImage(), duration(), sign, returning);
+        if (returning) {
+            // The first presented frame covers the grid while it repaints.
+            connect(surface, &QQuickWindow::frameSwapped, this, [this, surface] {
+                if (m_surface == surface) {
+                    removeCover();
+                }
+            }, Qt::ConnectionType(Qt::SingleShotConnection | Qt::QueuedConnection));
+        } else {
+            // A software/basic render loop shares the GUI thread. In that case
+            // wait until the slide has finished before constructing the module.
+            connect(surface, &QQuickWindow::frameSwapped, this, [this, surface] {
+                if (!QThread::isMainThread()) {
+                    QMetaObject::invokeMethod(this, [this, surface] {
+                        if (m_surface == surface && m_load) {
+                            std::exchange(m_load, {})();
+                        }
+                    }, Qt::QueuedConnection);
+                }
+            }, Qt::ConnectionType(Qt::SingleShotConnection | Qt::DirectConnection));
+        }
+        connect(surface, &QWindow::visibleChanged, this, [this, surface](bool visible) {
+            if (visible || m_surface != surface) {
+                return;
+            }
+            m_surface = nullptr;
+            // Also release the grid on cancellation or a missed first frame.
+            removeCover();
+            surface->deleteLater();
+            if (m_load) {
+                std::exchange(m_load, {})();
+            }
+            if (onFinished) {
+                onFinished();
+            }
+        });
+        // A minimized or unexposed window may never get a scene graph.
+        QTimer::singleShot(duration() + 150, surface, &QWindow::hide);
+        surface->show();
+    }
+
+    QWidget *const m_body;
     QQuickWidget *const m_header;
-    QLabel *const m_previous;
-    QVariantAnimation m_motion;
-    int m_distance = 0;
-    int m_resumeTime = 0;
-    bool m_leavingGrid = false;
+    QPointer<QLabel> m_cover;
+    QList<QPair<QPointer<QQuickItem>, qreal>> m_hiddenScenes;
+    QPointer<QQuickWindow> m_surface;
+    std::function<void()> m_load;
 };
 
 // The pinned category title is the group's overview button. Its checked
@@ -1295,17 +1422,13 @@ private:
 class SettingsPageTransition final : public QWidget
 {
 public:
-    SettingsPageTransition(ModuleView *view, QAbstractAnimation *homeSlide)
+    SettingsPageTransition(ModuleView *view, IconPageSlide *slide)
         : QWidget(view->pageArea()->parentWidget())
-        , m_homeSlide(homeSlide)
+        , m_slide(slide)
         , m_view(view)
         , m_page(view->pageArea())
-        , m_previous(new QLabel(parentWidget()))
     {
         hide();
-        m_previous->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
-        m_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
-        m_previous->hide();
         m_page->installEventFilter(this);
         m_view->installEventFilter(this);
         parentWidget()->installEventFilter(this);
@@ -1356,20 +1479,11 @@ public:
         m_wait.setSingleShot(true);
         m_wait.setTimerType(Qt::PreciseTimer);
         connect(&m_wait, &QTimer::timeout, this, &SettingsPageTransition::checkPage);
-        // A slide belongs to navigation. Finishing a load must not stop it.
-        m_slide.setStartValue(0);
-        connect(&m_slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            m_previous->move(value.toInt(), m_previous->y());
-        });
-        connect(&m_slide, &QVariantAnimation::finished, this, [this] {
-            clearSnapshot();
-            checkPage();
-        });
-        connect(m_homeSlide, &QAbstractAnimation::stateChanged, this, [this](QAbstractAnimation::State state) {
-            if (state == QAbstractAnimation::Stopped && m_phase != Idle) {
-                m_wait.start(0);
+        m_slide->onFinished = [guard = QPointer(this)] {
+            if (guard) {
+                guard->checkPage();
             }
-        });
+        };
 
         m_fade.setStartValue(1.0);
         m_fade.setEndValue(0.0);
@@ -1377,46 +1491,23 @@ public:
         connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
             m_placeholder->rootObject()->setOpacity(value.toReal());
             m_spinner->rootObject()->setOpacity(value.toReal());
-            update();
+            setPageOpacity(1.0 - value.toReal());
         });
         connect(&m_fade, &QVariantAnimation::finished, this, &SettingsPageTransition::endLoading);
     }
 
-    void setForward(bool forward)
+    void navigate(bool fromHome, bool forward, std::function<void()> load)
     {
-        m_forward = forward;
+        m_slide->open(fromHome ? nullptr : parentWidget(), pageRect(), forward, std::move(load));
     }
 
-    void capture(const QString &name, int duration, bool fromHome)
+    void capture(const QString &name)
     {
         finish();
         m_elapsed.start();
         m_phase = Constructing;
-        m_fade.setDuration(duration);
+        m_fade.setDuration(m_slide->duration());
         m_placeholder->rootObject()->setProperty("text", i18n("Loading %1…", name));
-        if (fromHome || !m_view->isVisible()) {
-            // The grid already supplies its own whole-window slide.
-            return;
-        }
-
-        // Slide the outgoing picture over a blank pane. The new KCM can
-        // lay out and paint at its final position underneath from the start.
-        const auto area = pageRect();
-        if (duration > 1) {
-            m_previous->setPixmap(parentWidget()->grab(area));
-            m_previous->setGeometry(area);
-        }
-        coverQuickWidgets();
-        setGeometry(area);
-        raise();
-        show();
-        if (duration > 1) {
-            m_previous->raise();
-            m_previous->show();
-            m_slide.setDuration(duration);
-            m_slide.setEndValue(m_forward != isRightToLeft() ? -area.width() : area.width());
-            startSlide(m_slide, parentWidget());
-        }
     }
 
     void start()
@@ -1427,7 +1518,6 @@ public:
         m_view->layout()->activate();
         parentWidget()->layout()->activate();
         setGeometry(pageRect());
-        coverQuickWidgets();
         if (isHidden()) {
             raise();
             show();
@@ -1438,8 +1528,6 @@ public:
 
     void finish()
     {
-        m_slide.stop();
-        clearSnapshot();
         endLoading();
     }
 
@@ -1458,34 +1546,18 @@ protected:
         return QWidget::eventFilter(target, event);
     }
 
-    void paintEvent(QPaintEvent *) override
-    {
-        // Keep the overlay non-opaque so Qt paints the live page underneath.
-        QPainter painter(this);
-        painter.setOpacity(m_placeholder->rootObject()->opacity());
-        painter.fillRect(rect(), palette().window());
-    }
-
 private:
-    void clearSnapshot()
-    {
-        m_previous->hide();
-        m_previous->clear();
-    }
-
     void endLoading()
     {
         m_wait.stop();
         m_fade.stop();
         m_phase = Idle;
         hide();
-        for (auto &quick : m_raised) {
-            if (quick) {
-                quick->setAttribute(Qt::WA_AlwaysStackOnTop);
-                quick->update();
-            }
+        setPageOpacity(1.0);
+        m_scenes.clear();
+        if (m_widgetFade) {
+            m_page->setGraphicsEffect(nullptr);
         }
-        m_raised.clear();
         m_spinner->hide();
         m_placeholder->hide();
         m_placeholder->rootObject()->setOpacity(1.0);
@@ -1500,16 +1572,34 @@ private:
         return area;
     }
 
-    void coverQuickWidgets()
+    void setPageOpacity(qreal opacity)
     {
-        // KCModuleQml normally paints above QWidget siblings. Restore its
-        // special stacking when this page transition ends.
-        for (auto *quick : m_page->findChildren<QQuickWidget *>()) {
-            if (quick->isVisible() && quick->testAttribute(Qt::WA_AlwaysStackOnTop)) {
-                m_raised.append(quick);
-                quick->setAttribute(Qt::WA_AlwaysStackOnTop, false);
+        if (m_widgetFade) {
+            m_widgetFade->setOpacity(opacity);
+        }
+        for (const auto &scene : std::as_const(m_scenes)) {
+            if (scene) {
+                scene->setOpacity(opacity);
             }
         }
+    }
+
+    void hidePageContents()
+    {
+        // Leave the window surface and Qt Quick stacking untouched. Hide
+        // the scene above the KCM root, preserving its own QML bindings.
+        for (auto *quick : m_page->findChildren<QQuickWidget *>()) {
+            if (quick->isVisible()) {
+                m_scenes.append(quick->quickWindow()->contentItem());
+            }
+        }
+        if (m_scenes.isEmpty()) {
+            // The page container belongs to ModuleView. Never replace an
+            // effect on a module's own controls.
+            m_widgetFade = new QGraphicsOpacityEffect;
+            m_page->setGraphicsEffect(m_widgetFade);
+        }
+        setPageOpacity(0.0);
     }
 
     bool pageBusy() const
@@ -1543,11 +1633,14 @@ private:
         if (m_phase == Idle || m_phase == Constructing) {
             return;
         }
-        // Use the animation's actual completion, including early reversals
-        // and reduced motion. A timer based on the style duration can drift.
-        const bool sliding = m_slide.state() == QAbstractAnimation::Running || m_homeSlide->state() == QAbstractAnimation::Running;
+        // The native surface owns the slide. A ready page must never
+        // interrupt its movement or flash the loading message.
+        const bool sliding = m_slide->running();
         if (pageBusy()) {
             m_phase = Waiting;
+            if (m_scenes.isEmpty() && !m_widgetFade) {
+                hidePageContents();
+            }
             if (!sliding) {
                 m_spinner->setVisible(m_useSpinner);
                 m_placeholder->show();
@@ -1555,7 +1648,9 @@ private:
             }
             return;
         }
-        if (m_phase != Painted) {
+        // An opacity effect suppresses native paint events at zero. The
+        // widget tree is ready for its first paint once pageBusy() clears.
+        if (!m_widgetFade && m_phase != Painted) {
             m_phase = Painting;
             m_page->update();
             return;
@@ -1564,7 +1659,7 @@ private:
             return;
         }
 
-        // An already-rendered page replaces the blank pane immediately.
+        // An already-rendered page replaces the empty pane immediately.
         // Only a loader that was actually shown can fade out.
         if (m_placeholder->isHidden() || m_fade.duration() <= 1 || m_elapsed.elapsed() < minimumLoadForFadeMs) {
             endLoading();
@@ -1577,21 +1672,19 @@ private:
     }
 
     static constexpr int minimumLoadForFadeMs = 1000;
-    QAbstractAnimation *const m_homeSlide;
+    IconPageSlide *const m_slide;
     ModuleView *const m_view;
     QWidget *const m_page;
-    QLabel *const m_previous;
     QQuickWidget *m_spinner;
     QQuickWidget *m_placeholder;
     bool m_useSpinner = false;
-    QList<QPointer<QQuickWidget>> m_raised;
+    QList<QPointer<QQuickItem>> m_scenes;
+    QPointer<QGraphicsOpacityEffect> m_widgetFade;
     QTimer m_wait;
     QElapsedTimer m_elapsed;
-    QVariantAnimation m_slide;
     QVariantAnimation m_fade;
     enum Phase { Idle, Constructing, Waiting, Painting, Painted };
     Phase m_phase = Idle;
-    bool m_forward = true;
 };
 
 ClassicNavigation::ClassicNavigation(SidebarMode *controller,
@@ -1609,7 +1702,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     , m_layouts(new QActionGroup(this))
     , m_iconHeader(new QQuickWidget(sidebar->engine(), window->parentWidget()))
     , m_slide(new IconPageSlide(window, content, m_iconHeader))
-    , m_pageTransition(new SettingsPageTransition(controller->moduleView(), m_slide->animation()))
+    , m_pageTransition(new SettingsPageTransition(controller->moduleView(), m_slide))
     , m_search(new QLineEdit(m_toolbar))
     , m_filter(new ClassicFilter(controller))
     , m_grid(new IconGrid(sidebar->engine()))
@@ -1815,7 +1908,9 @@ bool ClassicNavigation::overview()
         return false;
     }
     const auto group = m_sections->groupPage();
-    const auto previous = isIconView() && (m_hasPage || group.isValid()) ? m_slide->capture() : QPixmap();
+    // Back can arrive before the first frame starts constructing the page.
+    m_slide->finish();
+    const auto previous = isIconView() && (m_hasPage || group.isValid()) ? m_slide->captureForBack() : QPixmap();
     m_pageTransition->finish();
     modules->closeModules();
     modules->hide();
@@ -1835,7 +1930,7 @@ bool ClassicNavigation::overview()
     updateWidgets();
     giveFocus();
     Q_EMIT m_controller->viewChanged(false);
-    m_slide->start(previous, false);
+    m_slide->back(previous);
     return true;
 }
 
@@ -1874,10 +1969,16 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
     if (!modules->resolveChanges()) {
         return;
     }
-    if (inOverview()) {
-        m_slide->start(m_slide->capture(), true);
-    }
-    m_pageTransition->setForward(false);
+    m_pageTransition->navigate(inOverview(), inOverview(), [this, target = QPersistentModelIndex(group)] {
+        if (target.isValid()) {
+            showGroup(target);
+        }
+    });
+}
+
+void ClassicNavigation::showGroup(const QModelIndex &group)
+{
+    auto *modules = m_controller->moduleView();
     pageLoading(group.data(Qt::DisplayRole).toString());
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
     m_sections->setGroup(group);
@@ -1931,18 +2032,29 @@ void ClassicNavigation::activate(QModelIndex index)
     if (!index.isValid()) {
         return;
     }
-    if (inOverview()) {
-        m_slide->start(m_slide->capture(), true);
-        const auto group = m_sections->parentGroup(index);
-        QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
-        m_sections->setGroup(group);
+    if (!isIconView()) {
+        loadPage(index);
+        selectPage();
+        return;
     }
     const auto old = inGroup() ? activeIcon() : QModelIndex();
-    if (!inGroup() || clicked.model() != m_grid->model() || clicked != old) {
-        m_pageTransition->setForward(clicked.row() > old.row());
-        loadPage(index);
+    if ((inGroup() && clicked.model() == m_grid->model() && clicked == old) || !m_controller->moduleView()->resolveChanges()) {
+        selectPage();
+        return;
     }
-    selectPage(); // Restore the selection if the user cancelled a page change.
+    const bool home = inOverview();
+    m_pageTransition->navigate(home, home || clicked.row() > old.row(), [this, home, target = QPersistentModelIndex(index)] {
+        if (!target.isValid()) {
+            return;
+        }
+        if (home) {
+            const auto group = m_sections->parentGroup(target);
+            QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+            m_sections->setGroup(group);
+        }
+        loadPage(target);
+        selectPage();
+    });
 }
 
 void ClassicNavigation::loadPage(QModelIndex index)
@@ -1963,10 +2075,7 @@ void ClassicNavigation::loadPage(QModelIndex index)
 void ClassicNavigation::pageLoading(const QString &name)
 {
     if (isIconView()) {
-        if (!inOverview()) {
-            m_slide->finish();
-        }
-        m_pageTransition->capture(name, m_iconHeader->rootObject()->property("slideDuration").toInt(), inOverview());
+        m_pageTransition->capture(name);
     }
 }
 
@@ -2092,7 +2201,7 @@ void ClassicNavigation::layoutHeader()
     header->setProperty("overview", inOverview());
     header->setProperty("inset", inset);
     m_iconHeader->resize(width, height);
-    m_slide->positionPages();
+    m_iconHeader->move(host->isRightToLeft() ? host->width() - width : 0, 0);
 }
 
 void ClassicNavigation::updateWidgets()

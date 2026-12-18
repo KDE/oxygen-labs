@@ -175,6 +175,12 @@ binary and desktop launcher untouched.
   Kirigami’s loading message. Loads under a second should skip the fade.
   Longer loads should crossfade from the message. Select another
   row or **All Settings** during loading and check for a stale overlay.
+- With Oxygen, open **Software Update** through search. The window
+  gradient should flow from the title through the form and action bar
+  before and after a resize. Repeat with `QT_QUICK_BACKEND=software`.
+  On a threaded Qt Quick renderer the slide should finish even when
+  constructing the module blocks the GUI thread. A single-threaded
+  renderer completes the slide before constructing the module.
 - With the optional Backups module built, open **Backups** from All
   Settings and again from search. Check that
   the same one-second rule applies to the plan list or missing-tools

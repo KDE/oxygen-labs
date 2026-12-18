@@ -53,6 +53,7 @@ private:
     };
     bool eventFilter(QObject *watched, QEvent *event) override;
     void openGroup(const QModelIndex &group);
+    void showGroup(const QModelIndex &group);
     bool inGroup() const;
     void sizeGrid();
     void choose(Layout layout);
