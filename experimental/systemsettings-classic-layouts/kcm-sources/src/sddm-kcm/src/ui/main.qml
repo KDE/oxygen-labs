@@ -213,7 +213,7 @@ KCM.GridViewKCM {
                     margins: Kirigami.Units.smallSpacing + card.background.borderWidth
                 }
 
-                source: !card.isVideo ? "file:" + backgroundSheet.imagePath : ""
+                source: !card.isVideo && backgroundSheet.imagePath.length > 0 ? "file:" + backgroundSheet.imagePath : ""
 
                 fillMode: Image.PreserveAspectFit
                 smooth: true

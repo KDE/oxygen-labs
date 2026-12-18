@@ -27,7 +27,7 @@ real KDE settings modules (KCMs), so you can test the same task in each.
 
 Try finding the colour scheme, opening its full editor and returning to the
 overview. In Icon View, start with **Colors & Themes**. In Sidebar View,
-start with **Appearance**. Try the same task in a narrow window. Useful
+start with **Appearance & Login**. Try the same task in a narrow window. Useful
 feedback includes where you expected to find the setting, which labels
 were confusing and when you lost your place.
 
@@ -132,8 +132,12 @@ common settings. **All Settings** or **Alt+Home** returns to the grid.
 | --- | --- |
 | [![Colors & Themes overview](oxygen-group.png)](oxygen-group.png) | [![Colors with the same side list and full-width action bar](oxygen-colors.png)](oxygen-colors.png) |
 
-When you change pages, the current page slides away immediately. The next
-page appears as soon as the slide ends if the controls are ready. Slower
+Opening a group from **All Settings** and going back use a horizontal
+slide. Within a group, the movement follows the list. Choose a lower row
+and the current page slides up. Choose a higher row or the group title
+and it slides down. The side list and action bar stay in place.
+
+The next page appears as soon as the slide ends if the controls are ready. Slower
 pages show a Kirigami loading message with a spinner on styles without a
 visible progress track. Only loads of a second or more use a crossfade.
 
@@ -183,22 +187,41 @@ your system. Use **Apply** to save changes or **Reset** to undo pending edits.
 Applying a change that turns off networking disconnects wired and wireless
 connections.
 
-The standard layout has 14 rows. **Appearance** brings together themes,
-fonts and wallpaper. **Display & Sound** includes audio and colour management.
-**Maintenance & Info** contains system information, updates and backups.
-Select a group title to return to its common controls, or search for any
-page by name.
+The standard layout has 14 rows. Open **Appearance & Login** to see
+three sections in the second list. **Desktop Style** contains themes,
+colours and wallpaper. **Text & Fonts** groups font selection and management.
+**Startup & Login** lists the boot splash, SDDM login screen and Plasma
+splash in the order they appear when you start the computer.
+
+**Display & Sound** includes audio and colour management. **Maintenance & Info**
+contains system information, updates and backups. Select a group title
+to return to its common controls, or search for any page by name.
 
 In shorter windows both lists reduce the padding around each row. Icons
 and text keep their normal sizes. The lists still scroll when extra
 modules, larger text or a smaller screen need more room.
 
-Wide windows show both lists under one search field. In narrow windows,
-**Back** returns to the main list. The section headings use the same
-shading and text as the group titles in Icon View. The action bar spans
-the entire window beneath both the lists and the open settings page.
+Widen the window to see the second list slide into view. Both columns
+keep their normal width and share a single search field. In narrow
+windows, **Back** returns to the main list. The action bar spans the
+entire window beneath both lists and the open settings page.
 
-![Sidebar View with Appearance selected and the Colors editor open](oxygen-sidebar.png)
+![Sidebar View with Appearance & Login selected and the Colors editor open](oxygen-sidebar.png)
+
+### Accessibility
+
+In Sidebar View, **Accessibility** opens with common controls for zoom,
+inverted colours, the screen reader, Sticky Keys, pointer movement and
+visual alerts. The second list groups the full pages under **Vision**,
+**Keyboard**, **Pointer** and **Alerts**. **Shake Pointer** is available
+on Wayland. The screen reader needs Orca.
+
+Try changing Sticky Keys, then open **Modifier Keys**. The checkbox there
+reflects the pending change. Select the **Accessibility** title to return
+to the overview. **Apply** and **Reset** work across all these pages
+because they share one settings module.
+
+![Accessibility overview and its four groups of settings in Sidebar View](oxygen-sidebar-accessibility.png)
 
 ## Run the development preview
 

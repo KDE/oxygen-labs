@@ -18,6 +18,7 @@ Kirigami.ScrollablePage {
     id: subCategoryColumn
     property QtObject navigation: null
     property int rowBudget: -1
+    property real slideOffset: 0
     title: navigation?.sidebarTitle ?? systemsettings.subCategoryModel.title
 
     Kirigami.Theme.colorSet: Kirigami.Theme.View
@@ -139,6 +140,7 @@ Kirigami.ScrollablePage {
 
     ListView {
         id: subCategoryView
+        transform: Translate { x: subCategoryColumn.slideOffset }
 
         anchors.fill: parent
         model: subCategoryColumn.navigation ? subCategoryColumn.navigation.sidebarPages : systemsettings.subCategoryModel
@@ -222,6 +224,21 @@ Kirigami.ScrollablePage {
             }
         }
 
+        section {
+            property: subCategoryColumn.navigation ? "sidebarSubgroup" : ""
+            delegate: Loader {
+                id: subgroup
+                required property string section
+                width: ListView.view.width
+                active: section.length > 0
+                sourceComponent: Kirigami.ListSectionHeader {
+                    text: subgroup.section
+                    topPadding: Kirigami.Units.smallSpacing
+                    bottomPadding: subCategoryColumn.rowBudget < 2 * Kirigami.Units.gridUnit ? 0 : Kirigami.Units.smallSpacing
+                }
+            }
+        }
+
         delegate: CategoryItem {
             id: delegate
 
@@ -232,9 +249,10 @@ Kirigami.ScrollablePage {
 
             text: model.display
             icon.name: model.iconName
+            auxiliaryAction: model.auxiliaryAction ?? null
             rowBudget: subCategoryColumn.rowBudget
 
-            // Under a single group title all pages are siblings, as in Icon View.
+            // Subgroup captions do not add another level of indentation.
             leadingPadding: !subCategoryColumn.navigation && depth > 2 ? (( depth - 2 ) * Kirigami.Units.iconSizes.smallMedium) + Kirigami.Units.largeSpacing : 0
 
             highlighted: subCategoryColumn.navigation

@@ -20,7 +20,20 @@ Item {
     readonly property color dividerColor: separator.color
 
     implicitHeight: sideBar.implicitHeight
-    implicitWidth: sideBar.implicitWidth
+    implicitWidth: sideBar.implicitWidth - Math.round(sideBar.columnWidth * hiddenFraction)
+    clip: true
+
+    // Reveal a full-size list from the side. The labels and icons never
+    // have to fit a narrower column while the window crosses the threshold.
+    property real hiddenFraction: 0
+    NumberAnimation on hiddenFraction {
+        id: reveal
+        running: false
+        from: 1
+        to: 0
+        duration: Kirigami.Units.longDuration
+        easing.type: Easing.OutCubic
+    }
 
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -29,7 +42,19 @@ Item {
     SideBarItem {
         id: sideBar
 
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: sideBar.implicitWidth
+        onWideScreenChanged: {
+            if (wideScreen && groupNavigation && enabled && reveal.duration > 0) {
+                reveal.restart();
+            } else {
+                reveal.stop();
+                root.hiddenFraction = 0;
+            }
+        }
+        x: LayoutMirroring.enabled ? root.width - width : 0
+        revealOffset: (LayoutMirroring.enabled ? -1 : 1) * Math.min(0, root.width - width)
     }
 
     Kirigami.Separator {

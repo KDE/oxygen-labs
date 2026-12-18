@@ -45,8 +45,10 @@ if(OXYGEN_LOCAL_FORMS)
     set(qrc "${CMAKE_CURRENT_BINARY_DIR}/layouts.qrc")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         kcm-sources/layouts.py kcm-sources/modules.tsv kcm-sources/baseline/shared-layouts.tsv)
-    execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/kcm-sources/layouts.py" "${qrc}"
-                    COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/kcm-sources/layouts.py" "${qrc}" --watch
+                    OUTPUT_VARIABLE layout_patterns OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    # Regenerate the resource manifest when files are added or removed.
+    file(GLOB layout_files CONFIGURE_DEPENDS ${layout_patterns})
     qt_add_binary_resources(oxygen-layouts "${qrc}" DESTINATION "${layouts}")
     add_dependencies(${PROJECT_NAME} oxygen-layouts)
     install(FILES "${layouts}" DESTINATION "${app_data}")

@@ -97,7 +97,7 @@ class IconSections final : public QAbstractListModel
 public:
     static constexpr int MaxColumns = 7;
     static constexpr int MaxSearchResults = 12;
-    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole };
+    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole, SidebarSubgroupRole };
     enum MatchRank { NoMatch, ParentMatch, KeywordMatch, CategoryMatch, NameMatch, ExactMatch };
 
     IconSections(QAbstractItemModel *menu, KCategorizedView *grid, QObject *parent)
@@ -285,7 +285,9 @@ public:
     QHash<int, QByteArray> roleNames() const override
     {
         // CategoryItem consumes the original MenuModel roles through this list.
-        return m_menu->roleNames();
+        auto roles = m_menu->roleNames();
+        roles.insert(SidebarSubgroupRole, "sidebarSubgroup");
+        return roles;
     }
 
     QVariant data(const QModelIndex &index, int role) const override
@@ -301,6 +303,8 @@ private:
     QVariant rowData(const Entry &entry, int role) const
     {
         switch (role) {
+        case SidebarSubgroupRole:
+            return entry.subgroup;
         case MenuIndexRole:
             return entry.rank == NoMatch ? QModelIndex() : QModelIndex(entry.match);
         case SwitchRole: {
@@ -411,11 +415,16 @@ private:
                                i18n("Network and Accounts"),
                                i18n("Hardware"),
                                i18n("System Administration")};
+    struct Subgroup {
+        QString title;
+        QStringList modules;
+    };
     struct Group {
         Section section;
         QString title;
         QString icon;
         QStringList members;
+        QList<Subgroup> subgroups = {};
     };
 
     // Match stable IDs. Preserve the desktop's ordering within each group.
@@ -452,6 +461,7 @@ private:
         bool heading = false;
         MatchRank rank = NoMatch;
         QString parentTitle;
+        QString subgroup;
         QRect slot;
         int travel = 0;
         qreal initialFade = 0;
@@ -578,7 +588,11 @@ private:
         // bucket for plugins with no known parent, in menu order.
         const QList<Group> m_groups{
             {Common, {}, {}, {u"kcm_landingpage"_s}},
-            {Common, i18n("Appearance"), u"preferences-desktop-theme"_s, {u"themes"_s, u"font"_s, u"kcm_wallpaper"_s, u"appearance"_s}},
+            {Common, i18n("Appearance & Login"), u"preferences-desktop-theme"_s,
+             {u"themes"_s, u"font"_s, u"kcm_wallpaper"_s, u"appearance"_s},
+             {{i18n("Desktop Style"), {}},
+              {i18n("Text & Fonts"), {u"kcm_fonts"_s, u"kcm_fontinst"_s}},
+              {i18n("Startup & Login"), {u"kcm_plymouth"_s, u"kcm_sddm"_s, u"kcm_splashscreen"_s}}}},
             {Common, i18n("Workspace & Windows"), u"preferences-system-windows"_s,
              {u"workspace"_s, u"kcm_animations"_s, u"kcm_animations_x11"_s, u"kcm_activities"_s, u"windowmanagement"_s}},
             {Common, i18n("Applications & Search"), u"preferences-desktop-default-applications"_s,
@@ -795,6 +809,32 @@ private:
         return rows;
     }
 
+    // Keep headings out of the model's row count so page navigation, direct
+    // launches and keyboard selection all use the same indices.
+    static void arrangeSubgroups(QList<Entry> &pages, const QList<Subgroup> &subgroups)
+    {
+        QList<Entry> ordered;
+        for (const auto &subgroup : subgroups) {
+            for (const auto &id : subgroup.modules) {
+                const auto it = std::find_if(pages.begin(), pages.end(), [&id](const Entry &page) {
+                    auto *item = page.source.data(MenuModel::MenuItemRole).value<MenuItem *>();
+                    return item && item->metaData().pluginId() == id;
+                });
+                if (it != pages.end()) {
+                    it->subgroup = subgroup.title;
+                    ordered.append(std::move(*it));
+                    pages.erase(it);
+                }
+            }
+        }
+        // Keep any other pages, including distribution additions, in menu
+        // order under the first heading. Missing modules create no empty rows.
+        for (auto &page : pages) {
+            page.subgroup = subgroups.first().title;
+        }
+        pages.append(std::move(ordered));
+    }
+
     void showChildren(QList<Entry> &rows)
     {
         m_groupTitle.clear();
@@ -813,6 +853,9 @@ private:
                 child.match = page;
                 child.rank = CategoryMatch;
                 child.pages << page;
+            }
+            if (group.group && !group.group->subgroups.isEmpty()) {
+                arrangeSubgroups(children, group.group->subgroups);
             }
             rows = std::move(children);
             return;
@@ -1282,7 +1325,7 @@ class SlidePicture final : public QQuickItem
     class Frame final : public QSGNode
     {
     public:
-        Frame(QQuickWindow *window, const QImage &from, const QImage &to, int duration, int direction, bool returning)
+        Frame(QQuickWindow *window, const QImage &from, const QImage &to, int duration, QPoint direction, bool returning)
             : m_window(window)
             , m_duration(duration)
             , m_direction(direction)
@@ -1309,10 +1352,11 @@ class SlidePicture final : public QQuickItem
             }
             const auto progress = qMin(1.0, m_time.elapsed() / qreal(m_duration));
             const auto size = m_previous->rect().size();
-            const int shift = m_direction * qRound(size.width() * m_curve.valueForProgress(progress));
-            m_previous->setRect(QRectF(QPointF(shift, 0), size));
+            const QPointF distance(m_direction.x() * size.width(), m_direction.y() * size.height());
+            const QPoint shift = (distance * m_curve.valueForProgress(progress)).toPoint();
+            m_previous->setRect(QRectF(shift, size));
             if (m_returning) {
-                m_background->setRect(QRectF(QPointF(shift - m_direction * size.width(), 0), size));
+                m_background->setRect(QRectF(shift - distance, size));
             }
             if (progress < 1.0) {
                 // A render-thread update only requests another frame. No
@@ -1327,7 +1371,7 @@ class SlidePicture final : public QQuickItem
     private:
         QQuickWindow *const m_window;
         const int m_duration;
-        const int m_direction;
+        const QPoint m_direction;
         const bool m_returning;
         const QEasingCurve m_curve{QEasingCurve::InOutQuad};
         QElapsedTimer m_time;
@@ -1337,7 +1381,7 @@ class SlidePicture final : public QQuickItem
     };
 
 public:
-    SlidePicture(QQuickWindow *surface, QImage from, QImage to, int duration, int direction, bool returning)
+    SlidePicture(QQuickWindow *surface, QImage from, QImage to, int duration, QPoint direction, bool returning)
         : QQuickItem(surface->contentItem())
         , m_from(std::move(from))
         , m_to(std::move(to))
@@ -1358,7 +1402,7 @@ private:
     const QImage m_from;
     const QImage m_to;
     const int m_duration;
-    const int m_direction;
+    const QPoint m_direction;
     const bool m_returning;
 };
 
@@ -1404,6 +1448,9 @@ public:
     void open(QWidget *pane, QRect area, bool forward, std::function<void()> load)
     {
         finish();
+        // Follow the list order inside a group. Only the horizontal
+        // transition to and from All Settings follows the reading direction.
+        const QPoint direction = pane ? QPoint(0, forward ? -1 : 1) : QPoint(parentWidget()->isRightToLeft() ? 1 : -1, 0);
         if (!pane) {
             pane = parentWidget();
             area = pane->rect();
@@ -1421,7 +1468,7 @@ public:
         background.setDevicePixelRatio(previous.devicePixelRatio());
         background.fill(Qt::transparent);
         top->render(&background, {}, QRegion(source), QWidget::DrawWindowBackground);
-        play(source, previous, background, forward, std::move(load));
+        play(source, previous, background, direction, std::move(load));
     }
 
     void back(const QPixmap &previous)
@@ -1446,7 +1493,7 @@ public:
             }
             m_cover->show();
             m_cover->raise();
-            play(QRect(host->mapTo(host->window(), QPoint()), host->size()), previous, grid, false, {});
+            play(QRect(host->mapTo(host->window(), QPoint()), host->size()), previous, grid, QPoint(host->isRightToLeft() ? -1 : 1, 0), {});
         }
     }
 
@@ -1477,16 +1524,15 @@ private:
         m_hiddenScenes.clear();
     }
 
-    void play(const QRect &area, const QPixmap &from, const QPixmap &to, bool forward, std::function<void()> load)
+    void play(const QRect &area, const QPixmap &from, const QPixmap &to, QPoint direction, std::function<void()> load)
     {
         auto *surface = new QQuickWindow(parentWidget()->window()->windowHandle());
         m_surface = surface;
         m_load = std::move(load);
         surface->setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::WindowTransparentForInput);
         surface->setGeometry(area);
-        const int sign = forward != parentWidget()->isRightToLeft() ? -1 : 1;
         const bool returning = !m_load;
-        new SlidePicture(surface, from.toImage(), to.toImage(), duration(), sign, returning);
+        new SlidePicture(surface, from.toImage(), to.toImage(), duration(), direction, returning);
         if (returning) {
             // The first presented frame covers the grid while it repaints.
             connect(surface, &QQuickWindow::frameSwapped, this, [this, surface] {
@@ -1997,6 +2043,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     // already checked when the first KCM is created, including direct opens.
     if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
         sidebar->engine()->rootContext()->setContextProperty(u"oxygenIconView"_s, m_layouts->actions().at(Icons));
+        sidebar->engine()->rootContext()->setContextProperty(u"oxygenNavigation"_s, this);
     }
     addViewActions(configure);
     configure->addAction(controller->action(u"highlight_changes"_s));
@@ -2281,9 +2328,20 @@ QAbstractItemModel *ClassicNavigation::sidebarModel() const
     return m_sections->sidebarModel();
 }
 
+// A multi-page KCM can lend its own list to the sidebar. It retains the
+// settings backend, including edits that have not yet been applied.
+void ClassicNavigation::registerModulePages(QAbstractItemModel *pages)
+{
+    m_modulePages = pages;
+    m_modulePageRow = -1;
+}
+
 QAbstractItemModel *ClassicNavigation::sidebarPages() const
 {
-    return m_layout == Sidebar && inGroup() ? m_grid->model() : nullptr;
+    if (m_layout != Sidebar) {
+        return nullptr;
+    }
+    return inGroup() ? m_grid->model() : m_modulePages.data();
 }
 
 int ClassicNavigation::sidebarRow() const
@@ -2293,12 +2351,12 @@ int ClassicNavigation::sidebarRow() const
 
 int ClassicNavigation::sidebarPageRow() const
 {
-    return inGroup() ? activeIcon().row() : -1;
+    return inGroup() ? activeIcon().row() : (m_modulePages ? m_modulePageRow : -1);
 }
 
 QString ClassicNavigation::sidebarTitle() const
 {
-    return m_sections->groupTitle();
+    return m_modulePages && !inGroup() ? m_page.data().toString() : m_sections->groupTitle();
 }
 
 void ClassicNavigation::openSidebarSection(const QModelIndex &item)
@@ -2340,6 +2398,11 @@ void ClassicNavigation::openSidebarItem(int row)
     if (m_layout != Sidebar) {
         return;
     }
+    if (m_modulePages && row == sidebarRow()) {
+        m_modulePageRow = -1;
+        Q_EMIT sidebarSelectionChanged();
+        return;
+    }
     const auto item = sidebarModel()->index(row, 0);
     if (!item.isValid()) {
         return;
@@ -2362,7 +2425,10 @@ void ClassicNavigation::openSidebarItem(int row)
 
 void ClassicNavigation::openGroupPage(int row)
 {
-    if (inGroup()) {
+    if (m_layout == Sidebar && m_modulePages && row >= 0 && row < m_modulePages->rowCount()) {
+        m_modulePageRow = row;
+        Q_EMIT sidebarSelectionChanged();
+    } else if (inGroup()) {
         activate(m_grid->model()->index(row, 0));
     }
 }
@@ -2468,8 +2534,10 @@ QModelIndex ClassicNavigation::activeIcon() const
 
 void ClassicNavigation::selectPage()
 {
-    if (m_layout == Sidebar) {
+    if (m_layout == Sidebar || m_modulePages) {
         Q_EMIT sidebarSelectionChanged();
+    }
+    if (m_layout == Sidebar) {
         return;
     }
     if (inGroup()) {

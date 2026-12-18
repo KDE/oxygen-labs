@@ -182,13 +182,17 @@ binary and desktop launcher untouched.
 
 - In Sidebar View, compare the main list at 1056 × 750 and 930 × 650 with the
   standard desktop font. All 14 rows should fit under three headings. Select
-  **Appearance**, then **Colors**, and widen the window until both lists show.
-  Both columns should share a search field and row spacing. Check the
-  bottom of **Appearance** for **Wallpaper**. Select the title to return to
-  the overview.
+  **Appearance & Login**, then **Colors**, and widen the window until both
+  lists show. Both columns should share a search field and row spacing.
+  Check for **Wallpaper** under **Desktop Style** and **Font Management**
+  under **Text & Fonts**. Under **Startup & Login**, the available pages
+  should follow the boot, login and desktop splash sequence. Open
+  `./preview kcm_sddm` with SDDM installed and check that **Login Screen
+  (SDDM)** is selected. Select **Appearance & Login** above the sections
+  to return to the overview.
 - In Icon View, check that the five sections still include **Colors & Themes**,
   **Text & Fonts** and **Wallpaper** separately. Open **Colors & Themes**,
-  switch to Sidebar View and check that the **Appearance** overview opens.
+  switch to Sidebar View and check that the **Appearance & Login** overview opens.
   Both views should show the same full-width action bar on **Colors**.
 - Select **Devices & Network** and **System** by mouse and keyboard. Each
   heading should open its own overview with only the main list visible.
@@ -196,6 +200,15 @@ binary and desktop launcher untouched.
   In **System**, change the logout confirmation, select **Devices & Network**
   and cancel the prompt. Verify the pending edit stays on **System**, then
   choose **Reset**.
+- Open **Accessibility** in Sidebar View. Toggle Sticky Keys, open
+  **Modifier Keys** and check the same pending value. Return via the
+  **Accessibility** title and use **Reset**. Try `./preview kcm_access`
+  directly and check that there is only one list of child pages.
+  **Shake Pointer** should appear only on Wayland.
+- With a group open, widen the window from 1056 to 1380 pixels, first
+  with the child list visible and again after pressing **Back**. The
+  other list should slide into view without compressing the labels.
+  With desktop animations disabled the change should be immediate.
 - With Sidebar View selected, run `./preview kcm_keyboard`. In the **Input
   Devices** list, only **Keyboard** should be highlighted.
 - Run `./preview kcm_spellchecking` and `./preview kcm_fonts` in turn.
@@ -227,9 +240,10 @@ binary and desktop launcher untouched.
   Check that the **All Settings** arrow takes you straight to the landing
   page from both the group overview and an individual settings page.
 - In **Text & Fonts**, check that the group opens with three font choices.
-  Open **Fonts**, then **Font Management**. The second page should slide
-  in from the right and **Fonts** should return from the left. Check that
-  the sidebar stays put and the action row spans the bottom of the window.
+  Open **Fonts**, then **Font Management**. The old page should slide up
+  when moving down the list. Select **Fonts** or the group title to see
+  the reverse motion. The sidebar and full-width action bar should stay
+  still. Returning to **All Settings** should still slide horizontally.
 - Check a fast page and a slow page in **Colors & Themes**. The outgoing
   page should slide away over an empty pane. At the end of the slide, a
   ready page should appear directly. Only a pending page should show

@@ -20,61 +20,85 @@ KCMUtils.AbstractKCM {
     implicitWidth: Kirigami.Units.gridUnit * 45
     implicitHeight: Kirigami.Units.gridUnit * 25
 
-    framedView: false
+    framedView: integrated
+    horizontalPadding: 0
+    topPadding: 0
+    bottomPadding: 0
 
-    property var elements: [
+    // Only the prototype's Sidebar View takes over the page list. Other
+    // hosts keep the KCM's original navigation.
+    readonly property var navigation: typeof oxygenNavigation !== "undefined" ? oxygenNavigation : null
+    readonly property bool integrated: !!navigation && navigation.sidebarPages === pages
+    readonly property int currentRow: integrated ? navigation.sidebarPageRow : -1
+    readonly property string vision: i18nc("@title:group", "Vision")
+    readonly property string keyboard: i18nc("@title:group", "Keyboard")
+    readonly property string pointer: i18nc("@title:group", "Pointer")
+    readonly property string alerts: i18nc("@title:group", "Alerts")
+
+    title: currentRow >= 0 ? pages.get(currentRow).display : kcm.name
+
+    readonly property var elements: [
         {
             icon: "zoom-in",
             title: i18nc("@title Category name in sidebar", "Zoom & Magnifier"),
             defaultnessKey: "zoomMagnifierIsDefaults",
+            section: root.vision,
             componentUrl: Qt.resolvedUrl("ZoomMagnifier.qml")
         },
         {
             icon: "notifications",
             title: i18nc("@title Category name in sidebar", "System Bell"),
             defaultnessKey: "bellIsDefaults",
+            section: root.alerts,
             componentUrl: Qt.resolvedUrl("Bell.qml")
         },
         {
             icon: "input-keyboard",
             title: i18nc("@title Category name in sidebar", "Modifier Keys"),
             defaultnessKey: "keyboardModifiersIsDefaults",
+            section: root.keyboard,
             componentUrl: Qt.resolvedUrl("ModifierKeys.qml")
         },
         {
             icon: "view-filter",
             title: i18nc("@title Category name in sidebar", "Keyboard Filters"),
             defaultnessKey: "keyboardFiltersIsDefaults",
+            section: root.keyboard,
             componentUrl: Qt.resolvedUrl("KeyboardFilters.qml")
         },
         {
             icon: "input-mouse",
             title: i18nc("@title Category name in sidebar", "Mouse Navigation"),
             defaultnessKey: "mouseIsDefaults",
+            section: root.pointer,
             componentUrl: Qt.resolvedUrl("MouseNavigation.qml")
         },
         {
             icon: "input-mouse-click-left",
             title: i18nc("@title Category name in sidebar", "Dwell Clicker"),
             defaultnessKey: "dwellClickerIsDefaults",
+            section: root.pointer,
             componentUrl: Qt.resolvedUrl("DwellClicker.qml")
         },
         {
             icon: "text-speak",
             title: i18nc("@title Category name in sidebar", "Screen Reader"),
             defaultnessKey: "screenReaderIsDefaults",
+            section: root.vision,
             componentUrl: Qt.resolvedUrl("ScreenReader.qml")
         },
         {
             icon: "view-visible",
             title: i18nc("@title Category name in sidebar", "Color Blindness Correction"),
             defaultnessKey: "colorblindnessCorrectionIsDefaults",
+            section: root.vision,
             componentUrl: Qt.resolvedUrl("ColorblindnessCorrection.qml")
         },
         {
             icon: "image-invert-symbolic",
             title: i18nc("@title Category name in sidebar, for inverting screen colors", "Invert"),
             defaultnessKey: "invertIsDefaults",
+            section: root.vision,
             componentUrl: Qt.resolvedUrl("Invert.qml")
         },
         {
@@ -82,9 +106,41 @@ KCMUtils.AbstractKCM {
             title: i18nc("@title Category name in sidebar, shake pointer to find it", "Shake Pointer"),
             defaultnessKey: "shakeCursorIsDefaults",
             available: KWindowSystem.isPlatformWayland,
+            section: root.pointer,
             componentUrl: Qt.resolvedUrl("ShakeCursor.qml")
         }
     ]
+
+    ListModel {
+        id: pages
+
+        Component.onCompleted: {
+            if (!root.navigation) {
+                return;
+            }
+            for (const section of [root.vision, root.keyboard, root.pointer, root.alerts]) {
+                for (const item of root.elements) {
+                    if (item.section === section && item.available !== false) {
+                        append({display: item.title, iconName: item.icon, sidebarSubgroup: section, depth: 1,
+                                pageUrl: item.componentUrl.toString(), defaultsKey: item.defaultnessKey,
+                                showDefaultIndicator: !kcm[item.defaultnessKey]});
+                    }
+                }
+            }
+            root.navigation.registerModulePages(pages);
+        }
+    }
+
+    // Keep the sidebar's changed-setting badges in sync with Apply and Reset.
+    Instantiator {
+        model: pages
+        delegate: QtObject {
+            required property int index
+            required property string defaultsKey
+            readonly property bool changed: !kcm[defaultsKey]
+            onChangedChanged: pages.setProperty(index, "showDefaultIndicator", changed)
+        }
+    }
 
     RowLayout {
         id: mainLayout
@@ -93,6 +149,7 @@ KCMUtils.AbstractKCM {
 
         QQC2.ScrollView {
             id: leftSidePaneBackground
+            visible: !root.integrated
             Layout.fillHeight: true
             Layout.minimumWidth: Kirigami.Units.gridUnit * 13
 
@@ -149,6 +206,7 @@ KCMUtils.AbstractKCM {
         }
 
         Kirigami.Separator {
+            visible: !root.integrated
             Layout.fillHeight: true
         }
 
@@ -157,7 +215,7 @@ KCMUtils.AbstractKCM {
             Layout.fillHeight: true
             Kirigami.Theme.colorSet: Kirigami.Theme.Window
             Kirigami.Theme.inherit: false
-            color: Kirigami.Theme.backgroundColor
+            color: root.integrated ? "transparent" : Kirigami.Theme.backgroundColor
 
             QQC2.ScrollView {
                 id: scrollView
@@ -169,7 +227,9 @@ KCMUtils.AbstractKCM {
                     padding: Kirigami.Units.gridUnit
                     contentItem: Loader {
                         id: pageLoader
-                        source: listView.currentItem?.modelData?.componentUrl ?? ""
+                        source: !root.integrated ? (listView.currentItem?.modelData?.componentUrl ?? "")
+                              : root.currentRow < 0 ? Qt.resolvedUrl("Overview.qml") : pages.get(root.currentRow).pageUrl
+                        onLoaded: scrollView.contentItem.contentY = 0
                     }
                 }
             }

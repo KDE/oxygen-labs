@@ -12,7 +12,8 @@ import org.kde.kirigami 2.20 as Kirigami
 Kirigami.ApplicationItem {
     id: root
 
-    implicitWidth: wideScreen ? Kirigami.Units.gridUnit * 30 :  Kirigami.Units.gridUnit * 15
+    readonly property int columnWidth: Kirigami.Units.gridUnit * 15
+    implicitWidth: wideScreen ? 2 * columnWidth : columnWidth
     wideScreen: pageStack.depth > 1 && systemsettings.width > Kirigami.Units.gridUnit * 70
 
     // Only the controls slide between pages. Keep the style's window
@@ -27,18 +28,24 @@ Kirigami.ApplicationItem {
     }
 
     pageStack.initialPage: mainColumn
-    pageStack.defaultColumnWidth: wideScreen ? root.width / 2 : root.width
+    pageStack.defaultColumnWidth: columnWidth
+    // Kirigami owns each page's transform. If the subpage was already in
+    // view, slide the whole pair so the main list enters beside it.
+    pageStack.transform: Translate {
+        x: root.pageStack.currentIndex === 1 ? root.revealOffset : 0
+    }
 
     property QtObject groupNavigation: null
+    property real revealOffset: 0
     property alias searchMode: mainColumn.searchMode
     readonly property real headerHeight: mainColumn.header.height
 
     Kirigami.AbstractApplicationHeader {
         id: wideHeader
         visible: root.wideScreen && !!root.groupNavigation
-        width: parent.width
+        width: parent.width - Math.abs(root.revealOffset)
         height: root.headerHeight
-        z: 1
+        z: 2
         contentItem: Item {
             id: searchHost
             anchors.fill: parent
@@ -54,6 +61,7 @@ Kirigami.ApplicationItem {
 
     SubCategoryPage {
         id: subCategoryColumn
+        slideOffset: root.pageStack.currentIndex === 0 ? root.revealOffset : 0
         rowBudget: mainColumn.rowBudget
         navigation: root.groupNavigation
         enabled: pageStack.visibleItems.includes(subCategoryColumn)

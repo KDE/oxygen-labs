@@ -3,6 +3,7 @@
 
 #include <QAbstractItemModel>
 #include <QPersistentModelIndex>
+#include <QPointer>
 #include <QQuickPaintedItem>
 #include <qqmlregistration.h>
 
@@ -76,6 +77,7 @@ public:
     int sidebarRow() const;
     int sidebarPageRow() const;
     QString sidebarTitle() const;
+    Q_INVOKABLE void registerModulePages(QAbstractItemModel *pages);
     Q_INVOKABLE void openSidebarItem(int row);
     Q_INVOKABLE void openGroupPage(int row);
     Q_INVOKABLE void filterIcons(const QString &text);
@@ -110,6 +112,8 @@ private:
     MenuProxyModel *const m_categories;
     QPersistentModelIndex m_home;
     QPersistentModelIndex m_page;
+    QPointer<QAbstractItemModel> m_modulePages;
+    int m_modulePageRow = -1;
     Layout m_layout = Icons;
     bool m_hasPage = false;
     QToolBar *m_toolbar;

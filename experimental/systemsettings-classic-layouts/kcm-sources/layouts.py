@@ -7,7 +7,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def write_manifest(destination):
+def write_manifest(destination, *, watch=False):
     root = Path(__file__).resolve().parent
     edited = False
     # Use the original qrc paths so imports, subpages and assets keep working.
@@ -38,8 +38,13 @@ def write_manifest(destination):
                 print(f"Using edited shared layout {file}", file=sys.stderr)
             ET.SubElement(section, "file", alias=alias).text = str(path)
     ET.ElementTree(tree).write(destination, encoding="utf-8")
+    if watch:
+        # A new subpage has no entry in the old resource file. Tell CMake
+        # which directories to check for additions on incremental builds.
+        folders = {Path(asset.text).parent for asset in section}
+        print(";".join(str(folder / "*") for folder in sorted(folders)))
     return edited
 
 
 if __name__ == "__main__":
-    write_manifest(Path(sys.argv[1]))
+    write_manifest(Path(sys.argv[1]), watch="--watch" in sys.argv)
