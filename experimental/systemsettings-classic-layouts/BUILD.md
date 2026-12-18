@@ -1,61 +1,66 @@
-# Build Classic System Settings
+# Build System Settings (Oxygen Prototype)
 
-The preview runs alongside KDE System Settings. It uses the installed Plasma
-settings modules and category files. Build as your normal user. No install step
-is needed. **Applying changes in the preview affects your desktop.**
+**For experimentation and feasibility testing only.** This working prototype
+includes code generated with OpenAI Codex. Some features are incomplete or
+nonfunctional. These instructions let you reproduce the
+[design experiment](README.md#what-this-prototype-explores) and test its
+behaviour on a Plasma desktop.
+
+Use a disposable test session or virtual machine. The standalone app has
+its own launcher and layout preferences, but it uses the real Plasma
+settings modules. Some controls take effect before you press **Apply**.
 
 ## Rebuild the Oxygen prototype
 
-For a ready-to-run copy, see [Install the optional app](README.md#install-the-optional-app).
-A Git checkout includes the editable layouts and the KCM Stack. The
-[full snapshot](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst)
-adds the complete KDE sources for native plugin builds, the original
-source archives and the pinned System Settings checkout. Place its
-[checksum](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256)
-beside it. From `dist/` or your download directory, verify and extract it
-into a fresh directory.
+From `experimental/systemsettings-classic-layouts/`, run the following
+commands after installing the [dependencies](#dependencies).
 
 ```bash
-sha256sum -c oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256
-tar --zstd -xf oxygen-systemsettings-prototype-6.8.2-source.tar.zst
-cd oxygen-systemsettings-prototype-6.8.2-source
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+./build/bin/oxygen-systemsettings-prototype
 ```
 
-To reproduce the two private plugins, install the development dependencies
-for Kup and Plasma Workspace, plus Python 3 and `patchelf`. The two module
-builds below are optional. Skipping one uses the corresponding system
-plugin. Neither command installs a plugin into Plasma.
+Pass a module ID such as `kcm_colors` to open a page or use `--list` to
+inspect the available modules. To inspect the full installation in a
+temporary prefix, run these commands.
+
+```bash
+prefix=$(mktemp -d)
+cmake --install build --prefix "$prefix"
+"$prefix/bin/oxygen-systemsettings-prototype" --list
+```
+
+For a per-user installation use `./prototype install`. It builds the same
+target in `.preview/standalone/`, then installs a private copy and a menu
+entry. `./prototype run` runs the assembled app without installing it.
+`./prototype package` creates a binary archive and checksum in `dist/`.
+
+The default build includes the editable KCM forms in a private
+`layouts.rcc`. Configure a separate build with `-DOXYGEN_LOCAL_FORMS=OFF`
+to use only the installed forms. CMake tracks edits to the resource
+files. Reconfigure after adding or removing files from a module.
+
+### Native Backups and Wallpaper plugins
+
+The launcher can also bundle locally built modules. This requires
+`patchelf`, the full source trees of Kup and Plasma Workspace under
+`kcm-sources/src/` and their development dependencies. The optional
+[source snapshot](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst)
+and its [checksum](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256)
+include those projects and the standalone app. Extract the archive and
+run these commands from its top-level directory.
 
 ```bash
 ./kcm-sources/build-module kcm_kup
 ./kcm-sources/build-module kcm_wallpaper
-./prototype run
+./prototype install
 ```
 
-The prototype uses `.preview/prototype/` for its build and applies
-[its application patch](prototype.patch) after the layout patches.
-The source snapshot includes `.preview/use-local-kcms` to enable the form
-workspace. Keep the hidden `.preview/` directory when moving the sources.
-Run `./prototype install` for a per-user installation or `./prototype package`
-for a binary archive. Both commands assemble the current forms and plugins.
+The app falls back to the installed plugins for modules you skip. The
+private copies stay inside the app's installation.
 
 ## Build and run the development preview
-
-From the Oxygen Labs repository root, enter the project directory.
-
-```bash
-cd experimental/systemsettings-classic-layouts
-```
-
-If you have the portable archive instead, extract it into a fresh directory
-and enter the extracted project.
-
-```bash
-tar -xzf systemsettings-classic-layouts-6.8.2.tar.gz
-cd systemsettings-classic-layouts-6.8.2
-```
-
-Run the following commands from either project directory.
 
 ```bash
 ./preview --build-only
@@ -70,24 +75,25 @@ Touchscreen Gestures header. On other setups, use
 in the window title. Close and reopen an older preview to load the new code.
 
 Running `./preview` alone also builds before launching. The executable is
-`.preview/build/bin/systemsettings`. The build uses CMake, Ninja, Release
+`.preview/standalone/bin/oxygen-systemsettings-prototype`. The launcher
+selects the preview identity at startup. The build uses CMake, Ninja, Release
 mode and four parallel jobs by default. To use fewer jobs, run
 `CMAKE_BUILD_PARALLEL_LEVEL=2 ./preview --build-only`.
 
 The separate KCM Stack experiment builds with `./preview --stack --build-only`
 from `src/stack/` into `.preview/stack/`. It uses the installed Qt and KF6
-libraries and skips the System Settings checkout and patches. Run
+libraries and has an independent build. Run
 `./preview --stack --help` for capture options. Export uses a separate
 process for each KCM and marks any unavailable module in place. A partial
 capture returns status 1. A file or argument error returns status 2.
 
 ## Dependencies
 
-Use a Plasma 6 desktop with the System Settings runtime and its settings
-modules. The source requires a C++20 compiler, CMake 3.16 or later, Qt 6.11
+Use a Plasma 6 desktop with its settings modules. The source requires
+a C++20 compiler, CMake 3.19 or later, Qt 6.11
 or later, KDE Frameworks and Extra CMake Modules 6.30 or later, and Plasma
-Activities 6.8 or later. You also need Bash, Git, Ninja, GNU tar, patch,
-gettext, sha256sum and cmp. Install Sonnet and NetworkManagerQt development
+Activities 6.8 or later. The standard build uses Python 3, Ninja and
+gettext. The preview launcher uses Bash. Install Sonnet and NetworkManagerQt development
 files to include spelling and networking controls in the group overviews.
 The full settings pages also work without these optional build dependencies.
 
@@ -95,12 +101,12 @@ On Manjaro or Arch Linux, the following command checks the package names
 used for this build. Install missing packages with your package manager.
 
 ```bash
-pacman -Q bash coreutils diffutils git tar patch gettext gcc cmake ninja \
+pacman -Q bash coreutils python gettext gcc cmake ninja \
   extra-cmake-modules qt6-base qt6-declarative plasma-activities \
   kauth kcrash kitemviews kitemmodels kcmutils ki18n kio kservice \
   kiconthemes kwidgetsaddons kwindowsystem kxmlgui kdbusaddons kconfig \
-  kguiaddons kirigami kjobwidgets krunner kcolorscheme \
-  systemsettings qqc2-desktop-style oxygen
+  kguiaddons kirigami kjobwidgets kcolorscheme \
+  qqc2-desktop-style oxygen
 ```
 
 The `oxygen` package provides the Oxygen widget style and colour scheme.
@@ -117,19 +123,16 @@ pages draw the gradient. The launcher leaves those system packages untouched.
 
 ## Source and offline builds
 
-The launcher checks [KDE System Settings v6.8.2](https://invent.kde.org/plasma/systemsettings/-/tree/v6.8.2)
-against commit `f2858453a9b7fa402fba81d3cce528dba0349fc2`.
-A fresh Git checkout fetches that tag from KDE on the first build.
-The portable archive includes a shallow copy in `.preview/upstream.git`,
-so it can build offline with the dependencies installed. Preserve that hidden
-directory when copying the project between machines.
+The application sources derive from
+[KDE System Settings 6.8.2](https://invent.kde.org/plasma/systemsettings/-/tree/f2858453a9b7fa402fba81d3cce528dba0349fc2).
+Upstream authorship notices and [licenses](LICENSES/) are included.
+The [CMake project](CMakeLists.txt) uses the local [sources](src/),
+[categories](categories/) and [forms](kcm-sources/). A clean checkout
+builds offline with the dependencies installed. No previous build cache
+is required. Edit the sources directly.
 
-The launcher extracts the upstream source into `.preview/source`, applies
-[the Oxygen patch](systemsettings-oxygen-6.8.2.patch) followed by
-[the layout patch](systemsettings-6.8.2.patch), copies the files from
-[src](src/) into the application and builds only the `systemsettings` target.
-Make edits in `src/` and the patch. Changes in `.preview/source` can be
-overwritten when rebuilding.
+The two optional upstream experiments below are independent of this
+application. Their standalone instructions use additional build tools.
 
 ## Optional Backups module
 
@@ -158,14 +161,12 @@ to return to the grid and open **Backups** again to check the animation.
 ## Build only the Oxygen fix
 
 For regular KDE System Settings with the original sidebar, you can build the
-Oxygen patch independently. Use the cached repository from the archive or
-run `./preview --build-only` first to fetch it. From the project directory,
+Oxygen patch independently. From the project directory,
 run the following commands.
 
 ```bash
-work=$(mktemp -d .preview/normal.XXXXXXXX)
-mkdir "$work/source"
-git --git-dir=.preview/upstream.git archive v6.8.2 | tar -xf - -C "$work/source"
+work=$(mktemp -d)
+git clone --depth 1 --branch v6.8.2 https://invent.kde.org/plasma/systemsettings.git "$work/source"
 patch -d "$work/source" -p1 < systemsettings-oxygen-6.8.2.patch
 cmake -S "$work/source" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build "$work/build" --target systemsettings --parallel 4
@@ -179,17 +180,35 @@ binary and desktop launcher untouched.
 
 ## Verify the result
 
-- Compare the icons for Colors & Themes, Touchscreen and Disks & Cameras
-  in the overview and Classic Tree View with those in the regular sidebar.
-  They should follow your current Plasma icon theme.
+- In Sidebar View, compare the main list at 1056 × 750 and 930 × 650 with the
+  standard desktop font. All 14 rows should fit under three headings. Select
+  **Appearance**, then **Colors**, and widen the window until both lists show.
+  Both columns should share a search field and row spacing. Check the
+  bottom of **Appearance** for **Wallpaper**. Select the title to return to
+  the overview.
+- In Icon View, check that the five sections still include **Colors & Themes**,
+  **Text & Fonts** and **Wallpaper** separately. Open **Colors & Themes**,
+  switch to Sidebar View and check that the **Appearance** overview opens.
+  Both views should show the same full-width action bar on **Colors**.
+- Select **Devices & Network** and **System** by mouse and keyboard. Each
+  heading should open its own overview with only the main list visible.
+  Use the keyboard layout button to open **Keyboard** under **Input Devices**.
+  In **System**, change the logout confirmation, select **Devices & Network**
+  and cancel the prompt. Verify the pending edit stays on **System**, then
+  choose **Reset**.
+- With Sidebar View selected, run `./preview kcm_keyboard`. In the **Input
+  Devices** list, only **Keyboard** should be highlighted.
 - Run `./preview kcm_spellchecking` and `./preview kcm_fonts` in turn.
   The window gradient should continue behind both titles. Lists and text
   fields keep their own backgrounds.
 - With Oxygen active, run `./preview --normal kcm_spellchecking` and
   `./preview --normal kcm_fonts`. The top of the sidebar and the page title
   should share a gradient and their lower dividers should line up.
-- Narrow the window until the sidebar shows one column. Open **Keyboard**
-  or another category with subpages, then select **Back** and **Quick Settings**.
+- Narrow the window until the sidebar shows one column. Open **Input Devices**,
+  select **Keyboard**, then select **Back** and the **Common Settings** heading.
+  Check that **Quick Settings** opens and the heading is selected. There
+  should be no separate Quick Settings row. Search for **Quick Settings**
+  and confirm that the page still appears in the results.
   Search and Back should slide over a stationary gradient. Widen the window
   to show both columns and check that the glow stays centred on the window.
 - Switch layouts using the menu next to Search in Icon View and Sidebar
@@ -257,16 +276,12 @@ System Settings executable.
 
 ## Clean rebuild
 
-Close the preview. From the project directory, move the generated files
-aside and rebuild. This keeps the cached KDE source available offline.
+Configure a fresh build directory to verify that the application builds
+without any files from previous previews.
 
 ```bash
-backup=$(mktemp -d .preview/previous.XXXXXXXX)
-mv .preview/source .preview/build "$backup/"
-./preview --build-only
+fresh=$(mktemp -d)
+cmake -S . -B "$fresh" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$fresh" --parallel 4
+"$fresh/bin/oxygen-systemsettings-prototype" --list
 ```
-
-If the tag verification fails, check `git --git-dir=.preview/upstream.git
-rev-parse 'v6.8.2^{commit}'` against the commit above. Restore the cached
-repository from the archive or move it aside and rerun the build with
-network access.

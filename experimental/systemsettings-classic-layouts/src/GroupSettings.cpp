@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "GroupSettings.h"
 
+#include "MenuItem.h"
+#include "MenuModel.h"
 #include "ModuleView.h"
 
 #include <KQuickManagedConfigModule>
@@ -17,6 +19,7 @@
 #include <KLocalizedString>
 #include <KPluginFactory>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
@@ -142,13 +145,31 @@ public:
         load();
     }
 
-    void add(const KPluginMetaData &data)
+    void add(const QModelIndex &page, GroupScope scope)
     {
+        auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>();
+        if (!item) {
+            return;
+        }
+        const auto data = item->metaData();
         const auto id = data.pluginId();
         if (data.isHidden() || !KAuthorized::authorizeControlModule(id)) {
             return;
         }
         m_pages.append(data);
+        const bool summary = scope == GroupScope::Section;
+        if (summary) {
+            // Reuse a few common fields from each group. Other modules are
+            // only opened when the user follows a shortcut to the full page.
+            static const QStringList sharedRows{
+                u"kcm_networkmanagement"_s, u"kcm_mouse"_s, u"kcm_keyboard"_s, u"kcm_kscreen"_s, u"kcm_nightlight"_s,
+                u"kcm_pulseaudio"_s, u"kcm_kdf"_s, u"kcm_screenlocker"_s, u"kcm_smserver"_s, u"kcm_powerdevilprofilesconfig"_s,
+            };
+            if (!sharedRows.contains(id)) {
+                sectionRow(data, page);
+                return;
+            }
+        }
         if (id == u"kcm_mouse" || id == u"kcm_touchpad") {
             const bool mouse = id == u"kcm_mouse";
             auto *backend = settings(data, mouse ? "inputBackend" : "backend");
@@ -159,6 +180,9 @@ public:
             }
             if (device->property("supportsPointerAcceleration").toBool()) {
                 speed(device, mouse ? i18n("Mouse speed:") : i18n("Touchpad speed:"));
+            }
+            if (summary) {
+                return;
             }
             if (!mouse && device->property("tapFingerCount").toInt() > 0) {
                 check(device, "tapToClick", i18n("Tapping:"), i18n("Tap to click"));
@@ -215,6 +239,16 @@ public:
                 modelChoices(colors, "colorScheme", i18n("Color scheme:"), m_backend->property("model"), "schemeName");
                 check(m_backend, "accentColorFromWallpaper", i18n("Accent color:"), i18n("Use a color from the wallpaper"));
             }
+        } else if (id == u"kcm_wallpaper") {
+            action(data, i18n("Wallpaper:"), i18n("Choose a background…"));
+        } else if (id == u"kcm_pulseaudio") {
+            action(data, i18n("Sound:"), i18n("Adjust volume and devices…"));
+        } else if (id == u"kcm_notifications") {
+            action(data, i18n("Notifications:"), i18n("Configure notifications…"));
+        } else if (id == u"kcm_powerdevilprofilesconfig") {
+            action(data, i18n("Power:"), i18n("Adjust power and sleep settings…"));
+        } else if (id == u"kcm_workspace") {
+            action(data, i18n("Workspace:"), i18n("Change general behavior…"));
         } else if (id == u"kcm_lookandfeel") {
             action(data, i18n("Appearance:"), i18n("Choose a global theme…"));
         } else if (id == u"kcm_icons") {
@@ -263,13 +297,18 @@ public:
                 }
             }
         } else if (id == u"kcm_kscreen") {
-            const auto size = QGuiApplication::primaryScreen()->size();
-            m_form->addRow(i18n("Desktop size:"), new QLabel(i18n("%1 × %2", size.width(), size.height())));
+            if (!summary) {
+                const auto size = QGuiApplication::primaryScreen()->size();
+                m_form->addRow(i18n("Desktop size:"), new QLabel(i18n("%1 × %2", size.width(), size.height())));
+            }
             action(data, i18n("Displays:"), i18n("Adjust resolution and scale…"));
         } else if (id == u"kcm_nightlight") {
             auto *night = settings(data, "nightLightSettings");
             if (night) {
                 check(night, "active", i18n("Night Light:"), i18n("Use warmer colors at night"));
+                if (summary) {
+                    return;
+                }
                 auto *temp = new QSpinBox;
                 temp->setRange(m_backend->property("minNightTemp").toInt(), m_backend->property("maxNightTemp").toInt());
                 temp->setSingleStep(100);
@@ -375,6 +414,58 @@ private:
     int m_titleRows = 0;
     KAbstractConfigModule *m_backend = nullptr;
 
+    void sectionRow(const KPluginMetaData &data, const QModelIndex &page)
+    {
+        const auto id = data.pluginId();
+        if (id == u"kcm_bluetooth") {
+            auto *toggle = page.data(MenuModel::AuxiliaryActionRole).value<QAction *>();
+            if (toggle && toggle->isCheckable() && toggle->isVisible()) {
+                // Use the KCM's own action, but defer the change until Apply.
+                auto *box = new QCheckBox(i18n("Enable Bluetooth"));
+                box->setEnabled(toggle->isEnabled());
+                connect(box, &QCheckBox::clicked, this, &GroupSettings::changed);
+                connect(toggle, &QAction::enabledChanged, box, &QCheckBox::setEnabled);
+                connect(toggle, &QObject::destroyed, box, [box] { box->setEnabled(false); });
+                const int row = m_fields.size();
+                m_fields.append({nullptr, toggle, [box] { return box->isChecked(); }, [box, toggle] { box->setChecked(toggle->isChecked()); },
+                                 [box, toggle] {
+                                     if (toggle->isEnabled() && toggle->isVisible() && toggle->isChecked() != box->isChecked()) {
+                                         toggle->trigger();
+                                     }
+                                     return true;
+                                 }, {}});
+                connect(toggle, &QAction::toggled, this, [this, row](bool enabled) { syncToggle(row, enabled); });
+                m_form->addRow(i18n("Bluetooth:"), box);
+                action(data, {}, i18n("Pair or manage devices…"));
+            } else {
+                action(data, i18n("Bluetooth:"), i18n("Pair or manage devices…"));
+            }
+        } else if (id == u"kcm_users") {
+            action(data, i18n("Accounts:"), i18n("Manage users…"));
+        } else if (id == u"kcm_updates") {
+            auto *updates = settings(data, "updatesSettings");
+            if (updates && updates->property("useUnattendedUpdates").isValid()) {
+                check(updates, "useUnattendedUpdates", i18n("Software:"), i18n("Install updates automatically"));
+            } else {
+                action(data, i18n("Software:"), i18n("Configure updates…"));
+            }
+        } else if (id == u"kcm_kup") {
+            action(data, i18n("Backups:"), i18n("Manage backup plans…"));
+        } else if (id == u"kcm_about-distro") {
+            action(data, i18n("System information:"), i18n("About this System"));
+        }
+    }
+
+    void syncToggle(int row, bool enabled)
+    {
+        auto &field = m_fields[row];
+        if (!field.dirty()) {
+            field.reset();
+        }
+        field.initial = enabled;
+        changed();
+    }
+
     void action(const KPluginMetaData &data, const QString &label, const QString &text)
     {
         auto *button = new QPushButton(text);
@@ -429,14 +520,7 @@ private:
         m_fields.append({nullptr, manager, [box] { return box->isChecked(); }, [box, read] { box->setChecked(read()); },
                          [write, box] { write(box->isChecked()); return true; }, {}});
         connect(manager, wireless ? &NetworkManager::Notifier::wirelessEnabledChanged : &NetworkManager::Notifier::networkingEnabledChanged,
-                this, [this, row](bool enabled) {
-                    auto &field = m_fields[row];
-                    if (!field.dirty()) {
-                        field.reset();
-                    }
-                    field.initial = enabled;
-                    changed();
-                });
+                this, [this, row](bool enabled) { syncToggle(row, enabled); });
         m_form->addRow(label, box);
     }
 #endif
@@ -575,14 +659,15 @@ private:
 };
 }
 
-KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<KPluginMetaData> &pages, OpenGroupPage openPage)
+KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<QPersistentModelIndex> &pages,
+                              OpenGroupPage openPage, GroupScope scope)
 {
     // KCModule installs a layout on its initial host. Give it a private
     // host during construction, before ModuleView takes the finished form.
     QWidget host;
     auto *group = new GroupSettings(&host, name, parent, std::move(openPage));
     for (const auto &page : pages) {
-        group->add(page);
+        group->add(page, scope);
     }
     group->complete();
     group->setParent(parent);

@@ -1,5 +1,10 @@
 # Shared layouts for KDE settings modules
 
+KCM Stack is part of the [Oxygen design experiment](../README.md).
+The prototype includes AI-generated code. Use it to test layout ideas
+and identify where a shared form breaks down. Some controls are incomplete
+or use sample data. The live modules can still change desktop settings.
+
 From the parent directory, run `./kcm-sources/preview --forms` to compare
 the adapted modules in one scrolling window. The preview loads the QML
 files in this checkout and uses the installed KDE libraries. Try
@@ -73,9 +78,9 @@ The [index](INDEX.md) lists the original page components. Display Configuration 
 
 ## Try the same forms in Classic System Settings
 
-From the project directory, `touch .preview/use-local-kcms` enables local forms for `./preview`. Run `./preview kcm_recentFiles` to try a native page or `./preview kcm_keyboard` for QML. Icon, Tree and Sidebar views share the same page loader. Relaunch the preview after editing a layout.
+The standalone app and `./preview` build the local forms by default. Run `./preview kcm_recentFiles` to try a native page or `./preview kcm_keyboard` for QML. Icon, Tree and Sidebar views share the same page loader. Relaunch the preview after editing a layout.
 
-Run `./preview --installed` for a single comparison with installed pages. Remove `.preview/use-local-kcms` to restore the previous default. These choices leave the installed System Settings and the two stack launchers unchanged. Settings are live and Apply saves changes to the desktop.
+Run `./preview --installed` for a single comparison with installed pages. Configure a separate build with `-DOXYGEN_LOCAL_FORMS=OFF` for a persistent comparison. These choices leave the installed System Settings and the two stack launchers unchanged. Settings are live and Apply saves changes to the desktop.
 
 ## Compare a change
 

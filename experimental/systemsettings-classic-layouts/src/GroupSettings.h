@@ -3,8 +3,11 @@
 
 #include <KCModule>
 #include <functional>
-#include <KPluginMetaData>
+#include <QPersistentModelIndex>
 
 class ModuleView;
+enum class GroupScope { Group, Section };
 using OpenGroupPage = std::function<void(const QString &)>;
-KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<KPluginMetaData> &pages, OpenGroupPage openPage);
+KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<QPersistentModelIndex> &pages,
+                              OpenGroupPage openPage,
+                              GroupScope scope = GroupScope::Group);

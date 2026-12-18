@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import org.kde.kirigami as Kirigami
-import org.kde.systemsettings
+import org.kde.oxygen.systemsettings
 
 // Icon View supplies its own grouped model and title. Share Sidebar View's
 // delegate, including its theme, action buttons and changed-setting badges.

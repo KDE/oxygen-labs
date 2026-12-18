@@ -2,16 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -euo pipefail
 cd "$(dirname "$0")"
-version=6.8.2
-commit=f2858453a9b7fa402fba81d3cce528dba0349fc2
-patches=("systemsettings-oxygen-$version.patch" "systemsettings-$version.patch")
 cache=$PWD/.preview
-upstream=$cache/upstream.git
-source_dir=$cache/source
-build_dir=$cache/build
-mkdir -p "$cache"
 
-# Standalone layout experiment. Only the installed KDE libraries and KCMs are needed.
 if [[ ${1:-} == --stack ]]; then
     shift
     stack_build=$cache/stack
@@ -23,62 +15,18 @@ if [[ ${1:-} == --stack ]]; then
     exec "$stack_build/kcm-stack" "$@"
 fi
 
-if [[ ! -d $upstream ]]; then
-    git clone --quiet --bare --depth 1 --branch "v$version" https://invent.kde.org/plasma/systemsettings.git "$upstream"
-fi
-if [[ $(git --git-dir="$upstream" rev-parse "v$version^{commit}") != "$commit" ]]; then
-    echo "Expected System Settings $version ($commit). Stopping before build." >&2
-    exit 1
-fi
-
-# The opt-in lives in the disposable preview cache. The stack comparison
-# above and builds without the local source workspace remain independent.
-local_kcms=0
-sources=(src/ClassicNavigation.{cpp,h} src/GroupSettings.{cpp,h})
-if [[ -f $cache/use-local-kcms && -x kcm-sources/preview ]]; then
-    local_kcms=1
-    patches+=(kcm-sources/classic.patch)
-    sources+=(src/stack/widgetform.{cpp,h} src/stack/{audioform,panelform}.cpp)
-fi
-
-# The optional application has its own identity, resources and build tree.
-if [[ ${1:-} == --build-prototype ]]; then
-    source_dir=$cache/prototype/source
-    build_dir=$cache/prototype/build
-    patches+=(prototype.patch)
-    set -- --build-only
-fi
-
-# Assemble the regular Oxygen fix first, then add the optional layouts.
-stamp=$(sha256sum "${patches[@]}")
-if [[ ! -f $source_dir/.stamp || $(cat "$source_dir/.stamp") != "$stamp" ]]; then
-    mkdir -p "$source_dir"
-    git --git-dir="$upstream" archive "$commit" | tar -xf - -C "$source_dir"
-    for patch_file in "${patches[@]}"; do
-        patch --silent --batch --forward -d "$source_dir" -p1 < "$patch_file"
-    done
-    printf '%s\n' "$stamp" > "$source_dir/.stamp"
-fi
-for file in "${sources[@]}"; do
-    cmp -s "$file" "$source_dir/app/${file##*/}" || cp "$file" "$source_dir/app/"
-done
-for file in src/{IconHeader,GroupSidebar,QuickSwitch,BluetoothSwitch,NetworkSwitch,SoundSwitch,ThunderboltSwitch}.qml; do
-    cmp -s "$file" "$source_dir/app/qml/${file##*/}" || cp "$file" "$source_dir/app/qml/"
-done
-if [[ ! -f $build_dir/build.ninja || $source_dir/.stamp -nt $build_dir/build.ninja ]]; then
-    cmake -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
-fi
-cmake --build "$build_dir" --target systemsettings --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
-if [[ ${1:-} == --installed ]]; then
-    local_kcms=0
-    shift
-fi
+# Use the app's regular build. Only the preview identity and runtime options differ.
+./prototype build
 case "${1:-}" in
-    --build-only) exit 0 ;;
+    --build-only|--build-prototype) exit 0 ;;
+    --installed) export OXYGEN_INSTALLED_MODULES=1; shift ;;
+esac
+case "${1:-}" in
     --normal) export SYSTEMSETTINGS_PREVIEW_NORMAL=1 SYSTEMSETTINGS_USE_DESKTOP_STYLE=1; shift ;;
     --system-style) export SYSTEMSETTINGS_USE_DESKTOP_STYLE=1; shift ;;
 esac
-if (( local_kcms )); then
-    exec ./kcm-sources/preview --classic "$@"
+if [[ -z ${OXYGEN_INSTALLED_MODULES:-} && -d $cache/kcm-local/plugins ]]; then
+    export QT_PLUGIN_PATH="$cache/kcm-local/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 fi
-exec "$build_dir/bin/systemsettings" "$@"
+export OXYGEN_SETTINGS_PREVIEW=1
+exec "$cache/standalone/bin/oxygen-systemsettings-prototype" "$@"

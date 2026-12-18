@@ -1,23 +1,35 @@
 # System Settings (Oxygen Prototype)
 
-This optional KDE application brings **Icon View** and **Classic Tree View**
-to Plasma 6. It opens in Icon View the first time. Switch to **Sidebar View**
-to compare the same settings in Plasma's current layout. The five sections
-of the icon grid follow the [KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
+> **Design experiment and feasibility testing only. This prototype includes AI-generated code.**
+>
+> We used OpenAI Codex to write and modify parts of this working prototype,
+> building on KDE System Settings 6.8.2. The implementation is experimental.
+> Some features are incomplete or nonfunctional. We are not proposing this
+> code for inclusion in KDE System Settings.
 
-The prototype runs alongside KDE System Settings and keeps its own layout
-and window preferences. **Both applications control the same desktop.**
-Some actions, including the network switch, take effect immediately.
+The aim is to find out whether people can locate and change settings more
+easily with different navigation and form layouts. You can
+[compare the screenshots](#explore-the-layouts) without running any code.
+
+**The controls are live.** This standalone app runs alongside Plasma 6
+System Settings and keeps its own window and layout preferences. Both
+apps change the same desktop settings. Some switches take effect immediately.
+Use a disposable test session or a virtual machine for hands-on testing.
 
 ![All Settings in Icon View with five groups and quick switch indicators](oxygen-overview.png)
 
 ## What this prototype explores
 
-Can people find a common setting without knowing which KDE module owns it?
-Open **Colors & Themes** to change the colour scheme, then
-select **Colors** in the side list for the full editor. The group title
-returns to the quick controls. The grid, tree and sidebar all open the
-same real KDE modules (KCMs).
+The app opens in **Icon View**, inspired by the
+[KDE 4.5 overview](https://kde.org/announcements/4/4.5.0/plasma-systemsettings.png).
+It also offers **Classic Tree View** and **Sidebar View**. All three load
+real KDE settings modules (KCMs), so you can test the same task in each.
+
+Try finding the colour scheme, opening its full editor and returning to the
+overview. In Icon View, start with **Colors & Themes**. In Sidebar View,
+start with **Appearance**. Try the same task in a narrow window. Useful
+feedback includes where you expected to find the setting, which labels
+were confusing and when you lost your place.
 
 The second experiment is visual consistency. Open **KCM Stack** with
 `./kcm-sources/preview --forms`, then resize the window. Across
@@ -28,21 +40,17 @@ The stack is a separate design tool. It stays out of the installed app.
 
 ## Install the optional app
 
-For a compatible Plasma 6.8.2 desktop, get the
-[x86-64 app](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz)
-and [checksum](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz.sha256).
-Follow [Run a packaged copy](#run-a-packaged-copy) to try it or install it.
-This build includes the adjusted forms, Backups and Wallpaper.
-
-To build from a Git checkout with the same forms, run these commands
-from this directory as your desktop user. The two native plugins are
-optional and have [separate build steps](BUILD.md#rebuild-the-oxygen-prototype).
+From this directory, build and install the app for your account.
 
 ```bash
-mkdir -p .preview
-touch .preview/use-local-kcms
 ./prototype install
 ```
+
+The [CMake project](CMakeLists.txt) builds the application directly from
+[src](src/). With the [dependencies](BUILD.md#dependencies) installed,
+the build works offline. It includes the shared forms, its own category
+files and the KDE launcher. The optional native Backups and Wallpaper plugins
+have [separate build steps](BUILD.md#rebuild-the-oxygen-prototype).
 
 Open **System Settings (Oxygen Prototype)** in the KDE application launcher
 or run `~/.local/bin/oxygen-systemsettings-prototype`. The prototype follows
@@ -52,6 +60,7 @@ Icons and window decorations follow the desktop in either case.
 
 | Command | Effect |
 | --- | --- |
+| `./prototype build` | Build the standalone executable and forms |
 | `./prototype run` | Try the app without installing it |
 | `./prototype run kcm_updates` | Open Software Update directly |
 | `./prototype install` | Install or update this user's copy and menu entry |
@@ -65,14 +74,17 @@ and adds its launcher under `$XDG_DATA_HOME/applications` (normally
 `~/.config/oxygen-systemsettings-prototyperc` by default. You can also remove
 the app using `~/.local/lib/oxygen-systemsettings-prototype/prototype uninstall`.
 
-The `.preview/use-local-kcms` marker enables the shared forms for the
-prototype and the development preview. The prototype bundles
-the current templates and any locally enabled plugins, such as Backups and
-Wallpaper. Bundling native modules requires `patchelf`. Reinstall the app to
-pick up later edits. Omit the marker in a fresh checkout to use the
-installed KDE settings pages.
+The app and development preview share one executable and keep separate
+preferences. Use `./preview --installed` for a comparison with the desktop's
+installed forms. Reinstall after editing sources to update the launcher copy.
+Bundling locally built native plugins requires `patchelf`.
 
 ### Run a packaged copy
+
+The [x86-64 prototype](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz)
+and its [checksum](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz.sha256)
+let you try the standalone app, including the three selectable sidebar
+headings. The archive includes the experimental Backups and Wallpaper plugins.
 
 The binary archive targets a compatible Linux desktop with the same CPU
 architecture, Qt, KDE Frameworks, Plasma and settings modules. It runs
@@ -89,7 +101,8 @@ cd oxygen-systemsettings-prototype-6.8.2-linux-x86_64
 Run `./prototype install` there to keep a copy in the application launcher.
 The [full source archive](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst)
 and its [checksum](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256)
-include the KDE sources used for this build. See the [rebuild instructions](BUILD.md#rebuild-the-oxygen-prototype).
+cover the standalone app, KCM Stack, shared forms and the complete module
+source trees for [native builds](BUILD.md#native-backups-and-wallpaper-plugins).
 Git LFS stores both archives. If your checkout contains small pointer
 files, run `git lfs pull` with the Oxygen Labs remote, or download the
 archives from the links above.
@@ -156,22 +169,48 @@ Expand a branch to select a page while keeping the tree open.
 
 ### Sidebar View
 
-Plasma's sidebar uses the same settings modules. Here the Animations page
-uses the shared form layout, with space reserved for the configuration
-buttons beside the selectors.
+Select any of the three section headings to open its overview. **Common
+Settings** opens Plasma's **Quick Settings**. Icon View keeps a separate
+Quick Settings icon.
 
-![Sidebar View with the Animations page and aligned controls](oxygen-sidebar.png)
+| Devices & Network | System |
+| --- | --- |
+| [![Devices and Network overview](oxygen-sidebar-devices.png)](oxygen-sidebar-devices.png) | [![System overview](oxygen-sidebar-system.png)](oxygen-sidebar-system.png) |
+| Change networking, Wi-Fi, Bluetooth and Night Light. Open the full keyboard, display or sound editor from the same page. | Adjust screen locking, session restore and automatic updates. Open account, power and backup settings from the same page. |
+
+These overviews show controls for the modules and hardware available on
+your system. Use **Apply** to save changes or **Reset** to undo pending edits.
+Applying a change that turns off networking disconnects wired and wireless
+connections.
+
+The standard layout has 14 rows. **Appearance** brings together themes,
+fonts and wallpaper. **Display & Sound** includes audio and colour management.
+**Maintenance & Info** contains system information, updates and backups.
+Select a group title to return to its common controls, or search for any
+page by name.
+
+In shorter windows both lists reduce the padding around each row. Icons
+and text keep their normal sizes. The lists still scroll when extra
+modules, larger text or a smaller screen need more room.
+
+Wide windows show both lists under one search field. In narrow windows,
+**Back** returns to the main list. The section headings use the same
+shading and text as the group titles in Icon View. The action bar spans
+the entire window beneath both the lists and the open settings page.
+
+![Sidebar View with Appearance selected and the Colors editor open](oxygen-sidebar.png)
 
 ## Run the development preview
 
-From this directory, run `./preview`. It builds a separate executable in
-`.preview/`. Look for **System Settings Preview** in its window title.
+Run `./preview` from this directory. The launcher builds the same standalone
+executable and starts it under the **System Settings Preview** identity.
 The preview has its own application ID and can run alongside the installed
 System Settings. Starting it does not install files or change the desktop theme.
 
 | Command | Effect |
 | --- | --- |
 | `./preview` | Start with Oxygen and the last selected layout |
+| `./preview --installed` | Use the desktop’s installed settings forms for this run |
 | `./preview --normal` | Use KDE's regular sidebar and desktop theme with the header fix for this run |
 | `./preview --system-style` | Use the desktop's current theme for this run |
 | `./preview kcm_spellchecking` | Check the Oxygen gradient behind a Qt Widgets page title |
@@ -284,30 +323,36 @@ page type, such as `Form`, `List` or `Grid`. Run
 
 ## Build and scope
 
-The launcher verifies the pinned KDE source, using the copy in the portable
-archive or fetching it on the first build from Git. Missing Oxygen components
-fall back to desktop defaults.
+The project includes its own [application entry point](src/main.cpp),
+[settings window](src/SettingsBase.cpp), [navigation](src/ClassicNavigation.cpp),
+[page layout](src/ModuleView.cpp) and [category definitions](categories/).
 
-Edit [the navigation code](src/ClassicNavigation.cpp) and
-[the integration patch](systemsettings-6.8.2.patch) here. The launcher
-assembles a disposable source tree and rebuilds changed files.
-The build uses installed category metadata. The mapping to five historic
-sections is an approximation for today's modules, with unknown groups placed
-in System Administration. If additional modules would exceed seven icons in
+The prototype is useful for testing complete interactions, but its behaviour
+can differ from the installed settings pages. For example, the
+[Day-Night Cycle preview](kcm-sources/README.md#display-controls) uses sample
+coordinates for automatic location. It cannot verify location detection.
+A working screen demonstrates the interaction on the test machine.
+It does not establish reliability across Plasma versions or hardware.
+
+It loads the Plasma modules available on the current desktop and picks up
+extra categories provided by the distribution. Icon View approximates the
+five historical sections and places unknown groups in System Administration.
+If additional modules would exceed seven icons in
 a section, the last icon groups the remaining pages under **More Settings**.
 A page may use its own Qt Quick styling or icons.
 Window borders and title bars remain under the control of the window manager.
 
 ## Oxygen in regular System Settings
 
-The [Oxygen patch](systemsettings-oxygen-6.8.2.patch) also works on its own
+The separate [Oxygen patch](systemsettings-oxygen-6.8.2.patch) is for use
 with KDE System Settings 6.8.2. It lets a styled window paint behind the
 Qt Widgets title and keeps the thin separator. Search and Back slide over
 one fixed sidebar header, so the Oxygen glow stays centred on the window
 during navigation. The intro page is transparent. Lists and text fields
 retain their own backgrounds.
 
-Run `./preview --normal kcm_spellchecking` to check the regular sidebar.
+The standalone build skips this patch. Run `./preview --normal kcm_spellchecking`
+to check the regular sidebar in the development preview.
 This skips the classic controls and preserves your saved layout. See
 [BUILD.md](BUILD.md#build-only-the-oxygen-fix) to build the unmodified KDE
 navigation with just the Oxygen patch. Restart any open preview after

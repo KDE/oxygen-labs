@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC
 import org.kde.kirigami as Kirigami
-import org.kde.systemsettings
+import org.kde.oxygen.systemsettings
 
 Kirigami.AbstractApplicationHeader {
     id: header

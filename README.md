@@ -60,11 +60,11 @@ KMessageWidget notifications a shared Oxygen frame. The component includes
 an interactive preview and the SVG design reference.
 
 [System Settings (Oxygen Prototype)](experimental/systemsettings-classic-layouts/)
-is an optional Plasma 6 app with grouped icons, a classic category tree
-and a sidebar. [Install it for your account](experimental/systemsettings-classic-layouts/#install-the-optional-app)
-or [compare the layouts](experimental/systemsettings-classic-layouts/#explore-the-layouts).
-It runs alongside KDE System Settings. Both applications change the same
-desktop settings.
+is a working Plasma 6 design experiment. **The prototype includes AI-generated
+code** and is shared solely to test whether the navigation and layout ideas
+work in practice. Parts of the implementation are unfinished. The app can
+change real desktop settings. [Compare the screenshots](experimental/systemsettings-classic-layouts/#explore-the-layouts)
+or [try the prototype in a test session](experimental/systemsettings-classic-layouts/#install-the-optional-app).
 
 ## Building the umbrella project
 

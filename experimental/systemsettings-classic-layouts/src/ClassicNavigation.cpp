@@ -97,7 +97,7 @@ class IconSections final : public QAbstractListModel
 public:
     static constexpr int MaxColumns = 7;
     static constexpr int MaxSearchResults = 12;
-    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole };
+    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole };
     enum MatchRank { NoMatch, ParentMatch, KeywordMatch, CategoryMatch, NameMatch, ExactMatch };
 
     IconSections(QAbstractItemModel *menu, KCategorizedView *grid, QObject *parent)
@@ -114,6 +114,7 @@ public:
         connect(menu, &QAbstractItemModel::rowsInserted, this, &IconSections::refresh);
         connect(menu, &QAbstractItemModel::rowsRemoved, this, &IconSections::refresh);
         connect(menu, &QAbstractItemModel::dataChanged, this, [this] {
+            m_sidebar.updateIndicators();
             if (!m_rows.isEmpty()) {
                 Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0));
             }
@@ -151,9 +152,41 @@ public:
         return m_groupPage;
     }
 
-    QModelIndex parentGroup(const QModelIndex &page) const
+    QAbstractItemModel *sidebarModel()
     {
-        for (const auto &entry : m_landing) {
+        return &m_sidebar;
+    }
+
+    int sidebarRow(const QModelIndex &page) const
+    {
+        const auto &rows = m_sidebar.entries();
+        for (int row = 0; row < rows.size(); ++row) {
+            const auto &entry = rows.at(row);
+            if (entry.pages.contains(page) || (entry.heading && m_sectionOverview != Common && entry.section == m_sectionOverview)) {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    QList<QPersistentModelIndex> selectSection(int row)
+    {
+        setGroup({});
+        const auto &entries = m_sidebar.entries();
+        m_sectionOverview = entries.at(row).section;
+        QList<QPersistentModelIndex> pages;
+        for (const auto &entry : entries) {
+            if (entry.section == m_sectionOverview && !entry.heading) {
+                pages.append(entry.pages);
+            }
+        }
+        return pages;
+    }
+
+    QModelIndex parentGroup(const QModelIndex &page, bool sidebar = false) const
+    {
+        const auto &entries = sidebar ? m_sidebar.entries() : m_landing;
+        for (const auto &entry : entries) {
             if (entry.pages.size() > 1 && entry.pages.contains(page)) {
                 return entry.pages.first();
             }
@@ -161,14 +194,21 @@ public:
         return {};
     }
 
-    void setGroup(const QModelIndex &page)
+    void selectParent(const QModelIndex &page, bool sidebar)
     {
-        if (m_groupPage == page) {
+        setGroup(parentGroup(page, sidebar), sidebar);
+    }
+
+    void setGroup(const QModelIndex &page, bool sidebar = false)
+    {
+        m_sectionOverview = Common;
+        if (m_groupPage == page && m_sidebarGroup == sidebar) {
             return;
         }
         m_fade.stop();
         m_groupPage = page;
-        refresh();
+        m_sidebarGroup = sidebar;
+        setRows(searchRows());
     }
 
     bool searchDeferred() const
@@ -253,7 +293,13 @@ public:
         if (!index.isValid() || index.row() >= m_rows.size()) {
             return {};
         }
-        const auto &entry = m_rows.at(index.row());
+        return rowData(m_rows.at(index.row()), role);
+    }
+
+private:
+    struct Entry;
+    QVariant rowData(const Entry &entry, int role) const
+    {
         switch (role) {
         case MenuIndexRole:
             return entry.rank == NoMatch ? QModelIndex() : QModelIndex(entry.match);
@@ -290,6 +336,23 @@ public:
         }
         case GroupRole:
             return entry.pages.size() > 1 ? QModelIndex(entry.pages.first()) : QModelIndex();
+        case MenuModel::IconNameRole:
+            if (!entry.icon.isEmpty() && QIcon::hasThemeIcon(entry.icon)) {
+                return entry.icon;
+            }
+            break;
+        case MenuModel::IsCategoryRole:
+            return entry.pages.size() > 1;
+        case MenuModel::DefaultIndicatorRole:
+            return std::any_of(entry.pages.cbegin(), entry.pages.cend(), [role](const auto &page) {
+                return page.data(role).toBool();
+            });
+        case MenuModel::AuxiliaryActionRole:
+            // Never make a grouped row toggle its first child's setting.
+            if (entry.pages.size() > 1 && !entry.source.data(MenuModel::IsCategoryRole).toBool()) {
+                return {};
+            }
+            break;
         case ChildRole:
             return !entry.parentTitle.isEmpty();
         case SlotRole:
@@ -336,7 +399,6 @@ public:
         return entry.source.data(role);
     }
 
-private:
     enum Section {
         Common,
         Workspace,
@@ -387,11 +449,158 @@ private:
         QPersistentModelIndex match;
         QList<QPersistentModelIndex> pages;
         const Group *group;
+        bool heading = false;
         MatchRank rank = NoMatch;
         QString parentTitle;
         QRect slot;
         int travel = 0;
         qreal initialFade = 0;
+    };
+
+    // The sidebar combines several grid groups into a single list of pages.
+    // Keep its top level stable while the grid model shows the selected group.
+    class SidebarRows final : public QAbstractListModel
+    {
+    public:
+        explicit SidebarRows(IconSections *sections)
+            : QAbstractListModel(sections)
+            , m_sections(sections)
+        {
+        }
+
+        int rowCount(const QModelIndex &parent = {}) const override
+        {
+            return parent.isValid() ? 0 : m_entries.size();
+        }
+
+        QHash<int, QByteArray> roleNames() const override
+        {
+            auto roles = m_sections->roleNames();
+            roles.insert(SidebarHeadingRole, "isSidebarHeading");
+            return roles;
+        }
+
+        QVariant data(const QModelIndex &index, int role) const override
+        {
+            if (!index.isValid() || index.row() >= rowCount()) {
+                return {};
+            }
+            const auto &entry = m_entries.at(index.row());
+            if (role == SidebarHeadingRole) {
+                return entry.heading;
+            }
+            if (role == KCategorizedSortFilterProxyModel::CategoryDisplayRole) {
+                // All clickable headings are real list rows. Use a static
+                // caption for Common Settings only when the home KCM is missing.
+                return entry.section == Common && !m_homeAsHeading ? i18n("Common Settings") : QString();
+            }
+            return m_sections->rowData(entry, role);
+        }
+
+        const QList<Entry> &entries() const
+        {
+            return m_entries;
+        }
+
+        void refresh()
+        {
+            // Match stable IDs first, then the parent category for new KCMs.
+            // Keep the desktop's ordering within each category.
+            QHash<QString, QList<QModelIndex>> buckets;
+            for (const auto &group : m_groups) {
+                for (const auto &id : group.members) {
+                    buckets.insert(id, {});
+                }
+            }
+            const auto *menu = m_sections->m_menu;
+            for (int row = 0; row < menu->rowCount(); ++row) {
+                const auto index = menu->index(row, 0);
+                auto *item = index.data(MenuModel::MenuItemRole).value<MenuItem *>();
+                if (!item) {
+                    continue;
+                }
+                auto id = item->category().isEmpty() ? item->metaData().pluginId() : item->category();
+                if (!buckets.contains(id) && item->parent()) {
+                    id = item->parent()->category();
+                }
+                buckets[buckets.contains(id) ? id : QString()].append(index);
+            }
+
+            beginResetModel();
+            m_entries.clear();
+            m_homeAsHeading = !buckets.value(u"kcm_landingpage"_s).isEmpty();
+            for (const auto &group : m_groups) {
+                QList<QModelIndex> sources;
+                for (const auto &id : group.members) {
+                    sources.append(buckets.value(id));
+                }
+                if (sources.isEmpty()) {
+                    continue;
+                }
+                // Insert a heading only for a section that has visible pages.
+                // Its pages remain owned by the individual groups below it.
+                if (group.section != Common && (m_entries.isEmpty() || m_entries.constLast().section != group.section)) {
+                    auto &heading = m_entries.emplaceBack(group.section, QModelIndex(), nullptr);
+                    heading.heading = true;
+                    heading.title = group.section == Hardware ? i18n("Devices & Network") : i18n("System");
+                }
+                auto &entry = m_entries.emplaceBack(group.section, sources.first(), &group);
+                for (const auto &source : std::as_const(sources)) {
+                    appendPages(entry, source);
+                }
+                entry.match = entry.pages.first();
+                entry.rank = CategoryMatch;
+                if (m_homeAsHeading && m_entries.size() == 1) {
+                    entry.heading = true;
+                    entry.title = i18n("Common Settings");
+                } else if (entry.pages.size() == 1) {
+                    entry.title = entry.match.data().toString();
+                    entry.icon.clear();
+                    entry.source = entry.match;
+                }
+            }
+            endResetModel();
+        }
+
+        void updateIndicators()
+        {
+            if (rowCount()) {
+                Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0));
+            }
+        }
+
+    private:
+        IconSections *const m_sections;
+        QList<Entry> m_entries;
+        bool m_homeAsHeading = false;
+
+        // The first entry becomes the Common Settings heading. Keep the final
+        // bucket for plugins with no known parent, in menu order.
+        const QList<Group> m_groups{
+            {Common, {}, {}, {u"kcm_landingpage"_s}},
+            {Common, i18n("Appearance"), u"preferences-desktop-theme"_s, {u"themes"_s, u"font"_s, u"kcm_wallpaper"_s, u"appearance"_s}},
+            {Common, i18n("Workspace & Windows"), u"preferences-system-windows"_s,
+             {u"workspace"_s, u"kcm_animations"_s, u"kcm_animations_x11"_s, u"kcm_activities"_s, u"windowmanagement"_s}},
+            {Common, i18n("Applications & Search"), u"preferences-desktop-default-applications"_s,
+             {u"applications-defaults"_s, u"kcm_notifications"_s, u"kcm_push_notifications"_s, u"search"_s, u"applications"_s}},
+            {Common, i18n("Language & Time"), u"preferences-desktop-locale"_s, {u"regionalsettings"_s}},
+            {Common, i18n("Accessibility"), u"preferences-desktop-accessibility"_s, {u"kcm_access"_s}},
+            {Hardware, i18n("Wi-Fi & Internet"), u"network-wireless"_s, {u"networksettings"_s, u"network"_s}},
+            {Hardware, i18n("Connected Devices"), u"preferences-system-bluetooth"_s,
+             {u"kcm_bluetooth"_s, u"kcm_kdeconnect"_s, u"kcm_bolt"_s, u"kcm_printer_manager"_s, u"hardware"_s}},
+            {Hardware, i18n("Input Devices"), u"preferences-desktop-mouse"_s,
+             {u"pointing-devices"_s, u"keyboard"_s, u"hardware-input-touchscreen"_s, u"kcm_gamecontroller"_s, u"input-devices"_s}},
+            {Hardware, i18n("Display & Sound"), u"preferences-desktop-display"_s,
+             {u"display"_s, u"audio-and-video"_s, u"kcm_pulseaudio"_s, u"kcm_colord"_s}},
+            {Hardware, i18n("Storage & Media"), u"drive-harddisk"_s,
+             {u"removable-storage"_s, u"kcm_kdf"_s, u"kcm_audiocd"_s, u"kcm_cddb"_s}},
+            {Administration, i18n("Users & Accounts"), u"system-users"_s, {u"kcm_users"_s, u"kcm_kaccounts"_s, u"personalization"_s}},
+            {Administration, i18n("Security & Privacy"), u"security-high"_s, {u"security-privacy"_s, u"applications-permissions"_s}},
+            {Administration, i18n("Power & Session"), u"preferences-system-power-management"_s,
+             {u"kcm_powerdevilprofilesconfig"_s, u"kcm_mobile_power"_s, u"kcm_autostart"_s, u"session"_s}},
+            {Administration, i18n("Maintenance & Info"), u"preferences-system"_s, {u"system-administration"_s}},
+            {Administration, i18n("Other Settings"), u"preferences-other"_s, {QString()}},
+        };
     };
 
     int travelFor(const Entry &entry) const
@@ -414,10 +623,13 @@ private:
     QSize m_cell;
     int m_available = 0;
     QList<Entry> m_landing;
+    SidebarRows m_sidebar{this};
     QList<Entry> m_rows;
     bool m_filtering = false;
     QString m_query;
     QPersistentModelIndex m_groupPage;
+    bool m_sidebarGroup = false;
+    Section m_sectionOverview = Common; // Common Settings uses the real home KCM.
     QString m_groupTitle;
 
     static Section sectionFor(MenuItem *item)
@@ -589,7 +801,8 @@ private:
         if (!m_groupPage.isValid()) {
             return;
         }
-        for (const auto &group : std::as_const(rows)) {
+        const auto &groups = m_sidebarGroup ? m_sidebar.entries() : std::as_const(rows);
+        for (const auto &group : groups) {
             if (!group.pages.contains(m_groupPage)) {
                 continue;
             }
@@ -637,7 +850,7 @@ private:
             appendPages(entry, idx);
         }
 
-        m_landing.clear();
+        QList<Entry> landing;
         for (auto &section : sections) {
             // Extra distribution-specific modules must stay accessible too.
             if (section.size() > MaxColumns) {
@@ -653,8 +866,10 @@ private:
                 entry.match = entry.pages.first();
                 entry.rank = CategoryMatch;
             }
-            m_landing.append(std::move(section));
+            landing.append(std::move(section));
         }
+        m_landing = std::move(landing);
+        m_sidebar.refresh();
         setRows(searchRows());
     }
 
@@ -702,17 +917,29 @@ public:
     {
         return 7;
     }
+    static constexpr int margin = 3;
+
+    static int titleHeight(const QFontMetrics &metrics)
+    {
+        return metrics.height() + 14;
+    }
+
     int categoryHeight(const QModelIndex &, const QStyleOption &option) const override
     {
-        return option.fontMetrics.height() + 14;
+        return titleHeight(option.fontMetrics);
     }
 
     void drawCategory(const QModelIndex &index, int, const QStyleOption &option, QPainter *p) const override
     {
+        paintTitle(index.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString(), option, p);
+    }
+
+    static void paintTitle(const QString &title, const QStyleOption &option, QPainter *p)
+    {
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         auto bounds = option.rect;
-        bounds.setHeight(categoryHeight(index, option));
+        bounds.setHeight(titleHeight(option.fontMetrics));
         p->translate(bounds.topLeft());
         if (option.direction == Qt::RightToLeft) {
             p->translate(bounds.width(), 0);
@@ -758,10 +985,25 @@ public:
         auto ink = option.palette.text().color();
         ink.setAlphaF(0.72);
         p->setPen(ink);
-        const auto title = index.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString();
         const auto label = bounds.adjusted(8, 0, -8, 0);
         p->drawText(label, Qt::AlignLeading | Qt::AlignVCenter, p->fontMetrics().elidedText(title, Qt::ElideRight, label.width()));
         p->restore();
+    }
+
+    static void paintGroup(const QString &title, const QStyleOption &option, QPainter *p, bool selected, bool hovered, bool pressed)
+    {
+        auto inset = option;
+        inset.rect.adjust(margin, margin, -margin, 0);
+        paintTitle(title, inset, p);
+        if (selected || hovered || pressed) {
+            auto tint = option.palette.highlight().color();
+            tint.setAlphaF(pressed ? 0.32 : selected ? 0.21 : 0.10);
+            p->fillRect(inset.rect, tint);
+        }
+        if (selected) {
+            const QRect stripe(inset.rect.topLeft(), QSize(3, inset.rect.height()));
+            p->fillRect(QStyle::visualRect(option.direction, option.rect, stripe), option.palette.highlight());
+        }
     }
 };
 
@@ -894,7 +1136,7 @@ private:
                 widget->setAttribute(Qt::WA_NoMousePropagation);
                 widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
                 widget->setClearColor(Qt::transparent);
-                widget->setSource(QUrl(u"qrc:/qt/qml/org/kde/systemsettings/%1.qml"_s.arg(component)));
+                widget->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/%1.qml"_s.arg(component)));
                 if (auto *root = widget->rootObject()) {
                     widget->setToolTip(root->property("label").toString());
                 }
@@ -1313,7 +1555,7 @@ public:
     {
         QStyleOption option;
         option.initFrom(this);
-        return QSize(0, margin + m_grid->categoryDrawer()->categoryHeight(m_grid->model()->index(0, 0), option));
+        return QSize(0, OxygenDrawer::margin + OxygenDrawer::titleHeight(option.fontMetrics));
     }
 
 protected:
@@ -1336,28 +1578,19 @@ protected:
         }
         QStyleOption option;
         option.initFrom(this);
-        option.rect = rect().adjusted(margin, margin, -margin, 0);
         QPainter painter(this);
-        m_grid->categoryDrawer()->drawCategory(first, 0, option, &painter);
-        if (isChecked() || underMouse() || isDown()) {
-            auto tint = palette().highlight().color();
-            tint.setAlphaF(isDown() ? 0.32 : isChecked() ? 0.21 : 0.10);
-            painter.fillRect(option.rect, tint);
-        }
-        if (isChecked()) {
-            const QRect stripe(margin, margin, 3, option.rect.height());
-            painter.fillRect(QStyle::visualRect(layoutDirection(), rect(), stripe), palette().highlight());
-        }
+        // KAcceleratorManager can add mnemonic markers to the button text.
+        const auto title = first.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString();
+        OxygenDrawer::paintGroup(title, option, &painter, isChecked(), underMouse(), isDown());
         if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange)) {
             QStyleOptionFocusRect focus;
             focus.initFrom(this);
-            focus.rect = option.rect.adjusted(1, 1, -1, -1);
+            focus.rect = option.rect.adjusted(OxygenDrawer::margin + 1, OxygenDrawer::margin + 1, -OxygenDrawer::margin - 1, -1);
             style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, &painter, this);
         }
     }
 
 private:
-    static constexpr int margin = 3;
     KCategorizedView *const m_grid;
 };
 
@@ -1380,7 +1613,7 @@ public:
         column->addWidget(title);
         column->addWidget(list, 1);
         list->setResizeMode(QQuickWidget::SizeRootObjectToView);
-        list->setSource(QUrl(u"qrc:/qt/qml/org/kde/systemsettings/GroupSidebar.qml"_s));
+        list->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/GroupSidebar.qml"_s));
         if (!list->rootObject()) {
             qFatal("Could not load the Icon View group sidebar");
         }
@@ -1724,7 +1957,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     m_iconHeader->setAttribute(Qt::WA_AlwaysStackOnTop);
     m_iconHeader->setClearColor(Qt::transparent);
     m_iconHeader->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    m_iconHeader->setSource(QUrl(u"qrc:/qt/qml/org/kde/systemsettings/IconHeader.qml"_s));
+    m_iconHeader->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/IconHeader.qml"_s));
     auto header = m_iconHeader->rootObject();
     if (!header) {
         qFatal("Could not load the Icon View header");
@@ -1824,13 +2057,15 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     m_groupSidebar = new GroupSidebar(sidebar->engine(), m_grid, this, controller->moduleView());
     m_groupSidebar->title->installEventFilter(this);
     m_groupSidebar->list->installEventFilter(this);
-    controller->moduleView()->insertPageGrid(m_groupSidebar);
+    content->removeWidget(sidebar);
+    controller->moduleView()->setNavigation(sidebar, m_groupSidebar);
     connect(m_groupSidebar->title, &QToolButton::clicked, this, [this] {
         if (inGroup() && m_page.isValid()) {
             openGroup(m_sections->groupPage());
         }
     });
 
+    sidebar->rootObject()->setProperty("groupNavigation", QVariant::fromValue(this));
     m_tree->setAccessibleName(i18n("Settings pages"));
     m_tree->setHeaderHidden(true);
     m_tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -1842,6 +2077,11 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
             updateWidgets();
         }
     });
+    connect(sidebarModel(), &QAbstractItemModel::modelReset, this, [this] {
+        if (m_layout == Sidebar) {
+            Q_EMIT sidebarSelectionChanged();
+        }
+    }, Qt::QueuedConnection);
     connect(controller, &SidebarMode::defaultsIndicatorsVisibleChanged, this, [this] {
         m_grid->viewport()->update();
         m_tree->viewport()->update();
@@ -1887,7 +2127,7 @@ bool ClassicNavigation::inOverview() const
 
 bool ClassicNavigation::inGroup() const
 {
-    return isIconView() && m_hasPage && m_sections->groupPage().isValid();
+    return m_layout != Tree && m_hasPage && m_sections->groupPage().isValid();
 }
 
 bool ClassicNavigation::eventFilter(QObject *watched, QEvent *event)
@@ -1924,8 +2164,8 @@ bool ClassicNavigation::overview()
     m_page = QModelIndex();
     m_hasPage = false;
     m_layout = Icons;
+    m_sections->setGroup({});
     if (group.isValid()) {
-        m_sections->setGroup({});
         for (int row = 0; row < m_grid->model()->rowCount(); ++row) {
             const auto idx = m_grid->model()->index(row, 0);
             if (idx.data(IconSections::GroupRole).toModelIndex() == group) {
@@ -1946,7 +2186,13 @@ void ClassicNavigation::choose(Layout layout)
     if (layout == m_layout) {
         return;
     }
-    if (inGroup() && !m_page.isValid() && !overview()) {
+    // A sidebar overview can cover more pages than the original icon.
+    // Resolve edits before replacing its common controls.
+    if (layout == Sidebar && inGroup() && !m_page.isValid() && !m_controller->moduleView()->resolveChanges()) {
+        updateWidgets();
+        return;
+    }
+    if (layout == Tree && m_hasPage && !m_page.isValid() && !overview()) {
         updateWidgets();
         return;
     }
@@ -1957,9 +2203,21 @@ void ClassicNavigation::choose(Layout layout)
         return;
     }
     m_layout = layout;
-    m_sections->setGroup({});
     m_search->clear();
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+    if (layout == Sidebar && m_page.isValid()) {
+        m_sections->selectParent(m_filter->mapFromSource(m_page), true);
+    } else if (layout == Sidebar && inGroup()) {
+        const auto page = m_sections->groupPage();
+        const auto group = m_sections->parentGroup(page, true);
+        if (group.isValid()) {
+            showGroup(group);
+        } else {
+            loadPage(page);
+        }
+    } else if (layout != Sidebar) {
+        m_sections->setGroup({});
+    }
     if (!m_hasPage && !inOverview()) {
         m_controller->loadModule(m_home.isValid() ? QModelIndex(m_home) : m_categories->index(0, 0));
     }
@@ -1976,6 +2234,10 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
     if (!modules->resolveChanges()) {
         return;
     }
+    if (m_layout == Sidebar) {
+        showGroup(group);
+        return;
+    }
     m_pageTransition->navigate(inOverview(), inOverview(), [this, target = QPersistentModelIndex(group)] {
         if (target.isValid()) {
             showGroup(target);
@@ -1988,15 +2250,12 @@ void ClassicNavigation::showGroup(const QModelIndex &group)
     auto *modules = m_controller->moduleView();
     pageLoading(group.data(Qt::DisplayRole).toString());
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
-    m_sections->setGroup(group);
+    m_sections->setGroup(group, m_layout == Sidebar);
     modules->closeModules();
     m_page = QModelIndex();
-    QList<KPluginMetaData> pages;
+    QList<QPersistentModelIndex> pages;
     for (int row = 0; row < m_sections->rowCount(); ++row) {
-        const auto page = m_sections->index(row, 0).data(IconSections::MenuIndexRole).toModelIndex();
-        if (auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>()) {
-            pages.append(item->metaData());
-        }
+        pages.append(m_sections->index(row, 0).data(IconSections::MenuIndexRole).toModelIndex());
     }
     auto openChild = [this](const QString &id) {
         for (int row = 0; inGroup() && row < m_grid->model()->rowCount(); ++row) {
@@ -2012,7 +2271,93 @@ void ClassicNavigation::showGroup(const QModelIndex &group)
     m_hasPage = true;
     modules->showGroup(createGroupSettings(modules, m_sections->groupTitle(), pages, openChild));
     updateWidgets();
-    m_pageTransition->start();
+    if (isIconView()) {
+        m_pageTransition->start();
+    }
+}
+
+QAbstractItemModel *ClassicNavigation::sidebarModel() const
+{
+    return m_sections->sidebarModel();
+}
+
+QAbstractItemModel *ClassicNavigation::sidebarPages() const
+{
+    return m_layout == Sidebar && inGroup() ? m_grid->model() : nullptr;
+}
+
+int ClassicNavigation::sidebarRow() const
+{
+    return m_sections->sidebarRow(inGroup() ? m_sections->groupPage() : m_filter->mapFromSource(m_page));
+}
+
+int ClassicNavigation::sidebarPageRow() const
+{
+    return inGroup() ? activeIcon().row() : -1;
+}
+
+QString ClassicNavigation::sidebarTitle() const
+{
+    return m_sections->groupTitle();
+}
+
+void ClassicNavigation::openSidebarSection(const QModelIndex &item)
+{
+    const int row = item.row();
+    if (sidebarRow() == row) {
+        Q_EMIT sidebarSelectionChanged();
+        return;
+    }
+    auto *modules = m_controller->moduleView();
+    if (!modules->resolveChanges()) {
+        Q_EMIT sidebarSelectionChanged();
+        return;
+    }
+
+    const auto title = item.data().toString();
+    const auto sources = m_sections->selectSection(row);
+    modules->closeModules();
+    m_page = QModelIndex();
+    m_hasPage = true;
+
+    // Open the full KCM through the normal sidebar path so its actual
+    // parent group and the selected child are restored together.
+    auto openPage = [this, sources](const QString &id) {
+        for (const auto &source : sources) {
+            auto *page = source.data(MenuModel::MenuItemRole).value<MenuItem *>();
+            if (page && page->metaData().pluginId() == id) {
+                activate(source);
+                return;
+            }
+        }
+    };
+    modules->showGroup(createGroupSettings(modules, title, sources, openPage, GroupScope::Section));
+    updateWidgets();
+}
+
+void ClassicNavigation::openSidebarItem(int row)
+{
+    if (m_layout != Sidebar) {
+        return;
+    }
+    const auto item = sidebarModel()->index(row, 0);
+    if (!item.isValid()) {
+        return;
+    }
+    if (item.data(IconSections::SidebarHeadingRole).toBool() && !item.data(IconSections::MenuIndexRole).toModelIndex().isValid()) {
+        openSidebarSection(item);
+        return;
+    }
+    const auto group = item.data(IconSections::GroupRole).toModelIndex();
+    if (group.isValid()) {
+        if (inGroup() && group == m_sections->groupPage() && !m_page.isValid()) {
+            Q_EMIT sidebarSelectionChanged();
+        } else {
+            openGroup(group);
+        }
+    } else {
+        activate(item.data(IconSections::MenuIndexRole).toModelIndex());
+    }
 }
 
 void ClassicNavigation::openGroupPage(int row)
@@ -2041,7 +2386,9 @@ void ClassicNavigation::activate(QModelIndex index)
     }
     if (!isIconView()) {
         loadPage(index);
-        selectPage();
+        if (m_layout == Tree) {
+            selectPage();
+        }
         return;
     }
     const auto old = inGroup() ? activeIcon() : QModelIndex();
@@ -2093,8 +2440,8 @@ void ClassicNavigation::pageOpened(QModelIndex index)
     }
     // A module opened from the command line skips activate(). Restore its
     // sibling icons so the direct preview behaves like a click in the grid.
-    if (inOverview() && !m_sections->groupPage().isValid()) {
-        m_sections->setGroup(m_sections->parentGroup(m_filter->mapFromSource(index)));
+    if (m_layout == Sidebar || (inOverview() && !m_sections->groupPage().isValid())) {
+        m_sections->selectParent(m_filter->mapFromSource(index), m_layout == Sidebar);
     }
     m_page = index;
     m_hasPage = true;
@@ -2121,6 +2468,10 @@ QModelIndex ClassicNavigation::activeIcon() const
 
 void ClassicNavigation::selectPage()
 {
+    if (m_layout == Sidebar) {
+        Q_EMIT sidebarSelectionChanged();
+        return;
+    }
     if (inGroup()) {
         m_groupSidebar->selectPage(activeIcon().row());
         return;
@@ -2216,11 +2567,12 @@ void ClassicNavigation::updateWidgets()
     m_layouts->actions().at(m_layout)->setChecked(true);
     m_toolbar->setVisible(m_layout == Tree);
     // A hidden QQuickWidget can still claim Ctrl+F through its SearchField.
-    m_sidebar->rootObject()->setEnabled(m_layout == Sidebar);
+    // Keep the shared divider color independent of the search field's state.
+    m_sidebar->rootObject()->setProperty("navigationEnabled", m_layout == Sidebar);
     m_sidebar->setVisible(m_layout == Sidebar);
     m_iconHeader->setVisible(isIconView());
     m_slide->showBody(!inOverview() || m_sections->rowCount() == 0);
-    m_groupSidebar->showGroup(inGroup(), m_sections->groupTitle());
+    m_groupSidebar->showGroup(isIconView() && inGroup(), m_sections->groupTitle());
     m_grid->setVisible(inOverview() && m_sections->rowCount() > 0);
     m_empty->setVisible(inOverview() && m_sections->rowCount() == 0);
     m_tree->setVisible(m_layout == Tree);
@@ -2256,4 +2608,23 @@ void ClassicNavigation::giveFocus()
     } else {
         m_controller->moduleView()->setFocus();
     }
+}
+
+OxygenCategoryTitle::OxygenCategoryTitle(QQuickItem *parent)
+    : QQuickPaintedItem(parent)
+{
+    setImplicitHeight(OxygenDrawer::margin + OxygenDrawer::titleHeight(QFontMetrics(QGuiApplication::font())));
+    connect(this, &OxygenCategoryTitle::appearanceChanged, this, [this] { update(); });
+    connect(this, &QQuickItem::paletteChanged, this, [this] { update(); });
+}
+
+void OxygenCategoryTitle::paint(QPainter *painter)
+{
+    QStyleOption option;
+    option.rect = boundingRect().toRect();
+    option.palette = QGuiApplication::palette();
+    option.direction = QGuiApplication::layoutDirection();
+    painter->setFont(QGuiApplication::font());
+    option.fontMetrics = painter->fontMetrics();
+    OxygenDrawer::paintGroup(m_text, option, painter, m_selected, m_hovered, m_pressed);
 }

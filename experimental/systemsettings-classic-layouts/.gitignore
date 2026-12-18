@@ -7,3 +7,6 @@ dist/
 /kcm-sources/shared/
 /kcm-sources/baseline/archives/
 /kcm-sources/baseline/files.sha256
+
+/build/
+__pycache__/
