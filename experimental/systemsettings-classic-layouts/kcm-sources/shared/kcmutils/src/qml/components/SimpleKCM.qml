@@ -74,7 +74,20 @@ Kirigami.ScrollablePage {
 
     property bool sidebarMode: false
 
-    topPadding: margins
+    // Keep compact forms above centre. Measure the same visible items as
+    // ScrollablePage, since flickable.contentHeight already includes padding.
+    topPadding: {
+        if (typeof oxygenNavigation === "undefined" || !flickable) {
+            return bottomPadding;
+        }
+        let naturalHeight = 0;
+        for (const child of scrollablePageData) {
+            if (child instanceof Item && child.visible) {
+                naturalHeight = Math.max(naturalHeight, child.implicitHeight);
+            }
+        }
+        return naturalHeight > 0 ? Math.max(bottomPadding, Math.round((flickable.height - naturalHeight) / 3)) : bottomPadding;
+    }
     leftPadding: margins
     rightPadding: margins
     bottomPadding: margins

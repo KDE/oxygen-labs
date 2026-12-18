@@ -67,8 +67,9 @@ public:
         if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
             // The toolbar names the group. Use the same form adapter as the
             // native settings pages to align labels and controls.
+            layout->addStretch(1);
             layout->addWidget(body);
-            layout->addStretch();
+            layout->addStretch(2);
             return;
         }
         form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);

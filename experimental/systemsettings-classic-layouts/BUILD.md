@@ -186,7 +186,10 @@ binary and desktop launcher untouched.
   lists show. Both columns should share a search field and row spacing.
   Check for **Wallpaper** under **Desktop Style** and **Font Management**
   under **Text & Fonts**. Under **Startup & Login**, the available pages
-  should follow the boot, login and desktop splash sequence. Open
+  should follow the boot, login and desktop splash sequence. Select each
+  heading with the mouse and keyboard. Only the selected subgroup's
+  controls or shortcuts should appear. Click **Text & Fonts**, then
+  **Add or remove fonts** and check that **Font Management** opens. Open
   `./preview kcm_sddm` with SDDM installed and check that **Login Screen
   (SDDM)** is selected. Select **Appearance & Login** above the sections
   to return to the overview.
@@ -200,11 +203,18 @@ binary and desktop launcher untouched.
   In **System**, change the logout confirmation, select **Devices & Network**
   and cancel the prompt. Verify the pending edit stays on **System**, then
   choose **Reset**.
-- Open **Accessibility** in Sidebar View. Toggle Sticky Keys, open
+- Open **Accessibility** in Sidebar View. Select **Vision**, press **Down**
+  and **Enter** to open **Zoom & Magnifier**, then **Up** and **Enter**
+  to return to **Vision**. Select **Keyboard**, toggle Sticky Keys, open
   **Modifier Keys** and check the same pending value. Return via the
   **Accessibility** title and use **Reset**. Try `./preview kcm_access`
   directly and check that there is only one list of child pages.
   **Shake Pointer** should appear only on Wayland.
+- Open **Software Update**, **Proxy** and the **Text & Fonts** overview.
+  Resize the window vertically. In the area between the title and action
+  bar, the top gap should be about half the bottom gap. Try a tall form
+  such as **Animations** in a short window and scroll to its last control.
+  List pages like **Font Management** should still fill the available space.
 - With a group open, widen the window from 1056 to 1380 pixels, first
   with the child list visible and again after pressing **Back**. The
   other list should slide into view without compressing the labels.
@@ -243,7 +253,10 @@ binary and desktop launcher untouched.
   Open **Fonts**, then **Font Management**. The old page should slide up
   when moving down the list. Select **Fonts** or the group title to see
   the reverse motion. The sidebar and full-width action bar should stay
-  still. Returning to **All Settings** should still slide horizontally.
+  still. With Oxygen, switch between **Fonts** and the group title in both
+  directions. The window gradient beside the controls should stay fixed
+  without a moving edge or a flash of solid color. Returning to **All
+  Settings** should still slide horizontally.
 - Check a fast page and a slow page in **Colors & Themes**. The outgoing
   page should slide away over an empty pane. At the end of the slide, a
   ready page should appear directly. Only a pending page should show

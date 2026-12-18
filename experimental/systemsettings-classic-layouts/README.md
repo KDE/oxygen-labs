@@ -36,7 +36,10 @@ The second experiment is visual consistency. Open **KCM Stack** with
 [43 adapted modules](kcm-sources/FORM-REVIEW.md), compare how labels wrap,
 how fields line up and where narrow forms switch to a single column.
 The [shared templates](kcm-sources/README.md) cover Qt Quick and Qt Widgets.
-The stack is a separate design tool. It stays out of the installed app.
+In the app, short forms leave about twice as much space below the
+controls as above. Shrinking the window reduces the gaps before the form
+starts scrolling. The stack is a separate design tool and keeps its
+compact spacing.
 
 ## Install the optional app
 
@@ -83,8 +86,8 @@ Bundling locally built native plugins requires `patchelf`.
 
 The [x86-64 prototype](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz)
 and its [checksum](dist/oxygen-systemsettings-prototype-6.8.2-linux-x86_64.tar.gz.sha256)
-let you try the standalone app, including the three selectable sidebar
-headings. The archive includes the experimental Backups and Wallpaper plugins.
+let you try the standalone app, including selectable headings in both
+sidebar columns. The archive includes the experimental Backups and Wallpaper plugins.
 
 The binary archive targets a compatible Linux desktop with the same CPU
 architecture, Qt, KDE Frameworks, Plasma and settings modules. It runs
@@ -135,7 +138,8 @@ common settings. **All Settings** or **Alt+Home** returns to the grid.
 Opening a group from **All Settings** and going back use a horizontal
 slide. Within a group, the movement follows the list. Choose a lower row
 and the current page slides up. Choose a higher row or the group title
-and it slides down. The side list and action bar stay in place.
+and it slides down. The side list, action bar and window gradient stay
+in place.
 
 The next page appears as soon as the slide ends if the controls are ready. Slower
 pages show a Kirigami loading message with a spinner on styles without a
@@ -187,11 +191,15 @@ your system. Use **Apply** to save changes or **Reset** to undo pending edits.
 Applying a change that turns off networking disconnects wired and wireless
 connections.
 
-The standard layout has 14 rows. Open **Appearance & Login** to see
-three sections in the second list. **Desktop Style** contains themes,
-colours and wallpaper. **Text & Fonts** groups font selection and management.
-**Startup & Login** lists the boot splash, SDDM login screen and Plasma
-splash in the order they appear when you start the computer.
+The main list has 14 groups. In the second list, headings work the same
+way as in the first. Click a heading or use the arrow keys and press
+**Enter** to open its overview. The pinned title returns to the whole group.
+
+Open **Appearance & Login** and try its three headings. **Desktop Style**
+offers theme, colour and wallpaper controls. **Text & Fonts** has the
+most common font choices and a shortcut to font management. The
+**Startup & Login** heading links to the boot splash, SDDM login screen and Plasma splash
+in the order they appear when you start the computer.
 
 **Display & Sound** includes audio and colour management. **Maintenance & Info**
 contains system information, updates and backups. Select a group title
@@ -216,12 +224,13 @@ visual alerts. The second list groups the full pages under **Vision**,
 **Keyboard**, **Pointer** and **Alerts**. **Shake Pointer** is available
 on Wayland. The screen reader needs Orca.
 
-Try changing Sticky Keys, then open **Modifier Keys**. The checkbox there
+Select **Keyboard** for a short form with Sticky Keys, Slow Keys and
+Bounce Keys. Try changing Sticky Keys, then open **Modifier Keys**. The checkbox there
 reflects the pending change. Select the **Accessibility** title to return
 to the overview. **Apply** and **Reset** work across all these pages
 because they share one settings module.
 
-![Accessibility overview and its four groups of settings in Sidebar View](oxygen-sidebar-accessibility.png)
+![Keyboard controls selected under Accessibility in Sidebar View](oxygen-sidebar-accessibility.png)
 
 ## Run the development preview
 

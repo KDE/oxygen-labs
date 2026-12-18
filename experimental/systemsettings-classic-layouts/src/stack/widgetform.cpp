@@ -6,6 +6,7 @@
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFile>
 #include <QFormLayout>
@@ -16,6 +17,7 @@
 #include <QPainter>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QRadioButton>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QStyle>
@@ -240,6 +242,50 @@ public:
                 if (auto *bottom = box->itemAt(last)->spacerItem()) {
                     bottom->changeSize(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
                     box->setStretch(last, 1);
+                }
+            }
+        }
+        // The proxy grid mixes radio buttons with expandable forms. Reserve
+        // the label column for those forms and inset only the button rows.
+        if (id == u"kcm_proxy") {
+            if (auto *grid = qobject_cast<QGridLayout *>(page->layout())) {
+                for (int i = grid->count() - 1; i >= 0; --i) {
+                    auto *item = grid->itemAt(i);
+                    auto *line = qobject_cast<QHBoxLayout *>(item->layout());
+                    if (qobject_cast<QRadioButton *>(item->widget())) {
+                        int row, column, rows, columns;
+                        grid->getItemPosition(i, &row, &column, &rows, &columns);
+                        line = new QHBoxLayout;
+                        line->addItem(grid->takeAt(i));
+                        grid->addLayout(line, row, column, rows, columns);
+                    } else if (!line || !line->count() || !qobject_cast<QRadioButton *>(line->itemAt(0)->widget())) {
+                        continue;
+                    }
+                    // Some options already have a row for a help button.
+                    line->insertSpacing(0, 0);
+                    standaloneRows.append(line);
+                }
+                for (auto *box : page->findChildren<QGroupBox *>(Qt::FindDirectChildrenOnly))
+                    box->installEventFilter(this);
+            }
+        }
+        if (QCoreApplication::applicationName() != u"oxygen-kcm-stack") {
+            if (tabPage) {
+                // Keep the tab strip pinned. Balance only the controls inside
+                // each tab, reusing its existing trailing stretch.
+                auto *box = qobject_cast<QVBoxLayout *>(page->layout());
+                if (box && box->count() && box->itemAt(box->count() - 1)->spacerItem()) {
+                    box->setStretch(box->count() - 1, 2);
+                    box->insertStretch(0, 1);
+                }
+            } else if (choices) {
+                // The native proxy grid reserves a fixed height at the end.
+                auto *layout = page->layout();
+                for (int i = 0; i < layout->count(); ++i) {
+                    auto *spacer = layout->itemAt(i)->spacerItem();
+                    if (spacer && spacer->expandingDirections().testFlag(Qt::Vertical)) {
+                        spacer->changeSize(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+                    }
                 }
             }
         }
@@ -600,7 +646,7 @@ private:
         const int end = page->width() - start - metrics->property("fieldSpace").toInt();
         // Account for the native flat frame even when labels stack above the fields.
         int left = frame;
-        if (choices)
+        if (choices && standaloneRows.isEmpty())
             left = headings.isEmpty() ? start : qMax(0, edge - headings.first().group->contentsMargins().left());
         outer->setContentsMargins(left, gap, choices ? end : frame, gap);
         outer->setSpacing(spacing);
@@ -610,7 +656,11 @@ private:
     bool boxHasContentBefore(QHBoxLayout *row) const
     {
         auto *box = row->parentWidget()->layout();
-        return box->count() > 0 && box->itemAt(0)->layout() != row;
+        for (int i = 0; i < box->count(); ++i) {
+            if (!box->itemAt(i)->spacerItem())
+                return box->itemAt(i)->layout() != row;
+        }
+        return false;
     }
 
     void alignRows()

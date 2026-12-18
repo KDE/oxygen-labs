@@ -35,7 +35,9 @@ KCMUtils.AbstractKCM {
     readonly property string pointer: i18nc("@title:group", "Pointer")
     readonly property string alerts: i18nc("@title:group", "Alerts")
 
-    title: currentRow >= 0 ? pages.get(currentRow).display : kcm.name
+    readonly property var selection: currentRow >= 0 ? pages.get(currentRow) : null
+    readonly property bool overview: integrated && (!selection || selection.isSidebarHeading)
+    title: selection?.display ?? kcm.name
 
     readonly property var elements: [
         {
@@ -119,17 +121,22 @@ KCMUtils.AbstractKCM {
                 return;
             }
             for (const section of [root.vision, root.keyboard, root.pointer, root.alerts]) {
-                for (const item of root.elements) {
-                    if (item.section === section && item.available !== false) {
-                        append({display: item.title, iconName: item.icon, sidebarSubgroup: section, depth: 1,
-                                pageUrl: item.componentUrl.toString(), defaultsKey: item.defaultnessKey,
-                                showDefaultIndicator: !kcm[item.defaultnessKey]});
-                    }
+                const children = root.elements.filter(item => item.section === section && item.available !== false);
+                if (children.length === 0) {
+                    continue;
+                }
+                append({display: section, isSidebarHeading: true, defaultsKey: ""});
+                for (const item of children) {
+                    append({display: item.title, iconName: item.icon, isSidebarHeading: false, depth: 1,
+                            pageUrl: item.componentUrl.toString(), defaultsKey: item.defaultnessKey,
+                            showDefaultIndicator: !kcm[item.defaultnessKey]});
                 }
             }
             root.navigation.registerModulePages(pages);
         }
     }
+
+    onCurrentRowChanged: scrollView.contentItem.contentY = 0
 
     // Keep the sidebar's changed-setting badges in sync with Apply and Reset.
     Instantiator {
@@ -137,7 +144,7 @@ KCMUtils.AbstractKCM {
         delegate: QtObject {
             required property int index
             required property string defaultsKey
-            readonly property bool changed: !kcm[defaultsKey]
+            readonly property bool changed: defaultsKey.length > 0 && !kcm[defaultsKey]
             onChangedChanged: pages.setProperty(index, "showDefaultIndicator", changed)
         }
     }
@@ -225,11 +232,30 @@ KCMUtils.AbstractKCM {
                 Kirigami.Padding {
                     anchors.fill: parent
                     padding: Kirigami.Units.gridUnit
+                    topPadding: root.integrated && pageLoader.implicitHeight > 0
+                        ? Math.max(padding, Math.round((scrollView.availableHeight - pageLoader.implicitHeight) / 3))
+                        : padding
                     contentItem: Loader {
                         id: pageLoader
-                        source: !root.integrated ? (listView.currentItem?.modelData?.componentUrl ?? "")
-                              : root.currentRow < 0 ? Qt.resolvedUrl("Overview.qml") : pages.get(root.currentRow).pageUrl
+                        sourceComponent: root.overview ? overviewPage : detailPage
                         onLoaded: scrollView.contentItem.contentY = 0
+
+                        Component {
+                            id: overviewPage
+                            Overview {
+                                vision: !root.selection || root.title === root.vision
+                                keyboard: !root.selection || root.title === root.keyboard
+                                pointer: !root.selection || root.title === root.pointer
+                                alerts: !root.selection || root.title === root.alerts
+                            }
+                        }
+                        Component {
+                            id: detailPage
+                            Loader {
+                                source: root.integrated ? (root.selection?.pageUrl ?? "") : (listView.currentItem?.modelData?.componentUrl ?? "")
+                                onLoaded: scrollView.contentItem.contentY = 0
+                            }
+                        }
                     }
                 }
             }

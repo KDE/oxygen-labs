@@ -196,7 +196,6 @@ Kirigami.ScrollablePage {
                 SidebarHeading {
                     required property int index
                     required property var model
-                    width: ListView.view?.width ?? 0
                     text: model.display
                     highlighted: ListView.isCurrentItem
                     Accessible.description: index === 0 ? i18n("Quick Settings") : i18n("Open common controls for %1", text)

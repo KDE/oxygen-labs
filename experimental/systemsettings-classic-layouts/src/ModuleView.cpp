@@ -24,6 +24,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
+#include <QTabWidget>
 #include <QVBoxLayout>
 #include <QWhatsThis>
 
@@ -294,6 +295,25 @@ void ModuleView::loadModule(const QModelIndex &menuItem, const QStringList &args
     }
 }
 
+// Full-height views need the entire viewport. Let ordinary widget forms
+// take their natural height, with the same 1:2 split as SimpleKCM. Stretch
+// items collapse before the scroll area needs to show a scrollbar.
+static QWidget *widgetPage(QWidget *page)
+{
+    if (!page->layout() || page->findChild<QQuickWidget *>() || page->findChild<QTabWidget *>()
+        || page->findChild<QAbstractScrollArea *>()) {
+        return page;
+    }
+
+    auto *frame = new QWidget;
+    auto *layout = new QVBoxLayout(frame);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addStretch(1);
+    layout->addWidget(page);
+    layout->addStretch(2);
+    return frame;
+}
+
 void ModuleView::addModule(MenuItem *item, const QStringList &args)
 {
     const KPluginMetaData data = item->metaData();
@@ -333,11 +353,14 @@ void ModuleView::addModule(MenuItem *item, const QStringList &args)
         page->setName(QString());
     } else { // It must be a normal module then
         auto kcm = KCModuleLoader::loadModule(data, moduleScroll, QVariantList(args.begin(), args.end()), d->engine);
-        moduleScroll->setWidget(kcm->widget());
+        const bool quick = kcm->inherits("KCModuleQml");
+        auto *content = quick ? kcm->widget() : widgetPage(kcm->widget());
+        moduleScroll->setWidget(content);
+        content->setAutoFillBackground(false);
         kcm->widget()->setAutoFillBackground(false);
         kcm->load();
         // The adapter only attaches to modules listed in the local snapshot.
-        if (!kcm->inherits("KCModuleQml")) {
+        if (!quick) {
             attachWidgetForm(kcm->widget(), d->engine.get(), data.pluginId());
         }
         connect(kcm, &KCModule::needsSaveChanged, this, &ModuleView::stateChanged);

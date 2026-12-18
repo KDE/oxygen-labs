@@ -7,6 +7,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick 2.15
+import QtQml.Models
 import QtQuick.Controls 2.5 as QQC2
 import QtQuick.Layouts 1.1
 
@@ -224,22 +225,25 @@ Kirigami.ScrollablePage {
             }
         }
 
-        section {
-            property: subCategoryColumn.navigation ? "sidebarSubgroup" : ""
-            delegate: Loader {
-                id: subgroup
-                required property string section
-                width: ListView.view.width
-                active: section.length > 0
-                sourceComponent: Kirigami.ListSectionHeader {
-                    text: subgroup.section
-                    topPadding: Kirigami.Units.smallSpacing
-                    bottomPadding: subCategoryColumn.rowBudget < 2 * Kirigami.Units.gridUnit ? 0 : Kirigami.Units.smallSpacing
+        delegate: DelegateChooser {
+            role: "isSidebarHeading"
+            DelegateChoice {
+                roleValue: true
+                SidebarHeading {
+                    required property int index
+                    required property var model
+                    text: model.display
+                    highlighted: subCategoryColumn.navigation?.sidebarPageRow === index
+                    onClicked: subCategoryColumn.navigation.openGroupPage(index)
+                    Keys.onEscapePressed: root.pageStack.currentIndex = 0
+                    Keys.onLeftPressed: LayoutMirroring.enabled ? clicked() : root.pageStack.currentIndex = 0
+                    Keys.onRightPressed: LayoutMirroring.enabled ? root.pageStack.currentIndex = 0 : clicked()
                 }
             }
+            DelegateChoice { delegate: subCategoryView.pageItem }
         }
 
-        delegate: CategoryItem {
+        property Component pageItem: CategoryItem {
             id: delegate
 
             required property int index
@@ -252,7 +256,12 @@ Kirigami.ScrollablePage {
             auxiliaryAction: model.auxiliaryAction ?? null
             rowBudget: subCategoryColumn.rowBudget
 
-            // Subgroup captions do not add another level of indentation.
+            Binding on bottomPadding {
+                when: !!subCategoryColumn.navigation && !Kirigami.Settings.tabletMode
+                value: Kirigami.Units.smallSpacing
+            }
+
+            // Only the original Plasma model uses nested icon rows.
             leadingPadding: !subCategoryColumn.navigation && depth > 2 ? (( depth - 2 ) * Kirigami.Units.iconSizes.smallMedium) + Kirigami.Units.largeSpacing : 0
 
             highlighted: subCategoryColumn.navigation

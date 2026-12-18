@@ -8,7 +8,9 @@ import org.kde.oxygen.systemsettings
 
 QQC2.ItemDelegate {
     id: groupTitle
+    width: ListView.view?.width ?? 0
     Accessible.name: text
+    Accessible.description: i18n("Open common controls for %1", text)
     Accessible.onPressAction: clicked()
     implicitHeight: caption.implicitHeight
     // The common title painter owns the margins in both views.

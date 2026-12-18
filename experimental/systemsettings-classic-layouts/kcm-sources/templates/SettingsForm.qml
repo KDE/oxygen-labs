@@ -10,6 +10,5 @@ KCM.SimpleKCM {
 
     leftPadding: formMetrics.inset
     rightPadding: formMetrics.inset
-    topPadding: formMetrics.columnGap
     bottomPadding: formMetrics.columnGap
 }

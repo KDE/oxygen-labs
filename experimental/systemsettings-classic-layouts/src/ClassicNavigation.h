@@ -95,7 +95,7 @@ private:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void openGroup(const QModelIndex &group);
     void openSidebarSection(const QModelIndex &item);
-    void showGroup(const QModelIndex &group);
+    void showGroup(const QModelIndex &group, const QModelIndex &heading = {});
     bool inGroup() const;
     void sizeGrid();
     void choose(Layout layout);
@@ -112,6 +112,7 @@ private:
     MenuProxyModel *const m_categories;
     QPersistentModelIndex m_home;
     QPersistentModelIndex m_page;
+    QPersistentModelIndex m_subgroup;
     QPointer<QAbstractItemModel> m_modulePages;
     int m_modulePageRow = -1;
     Layout m_layout = Icons;

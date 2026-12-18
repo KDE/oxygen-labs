@@ -97,7 +97,7 @@ class IconSections final : public QAbstractListModel
 public:
     static constexpr int MaxColumns = 7;
     static constexpr int MaxSearchResults = 12;
-    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole, SidebarSubgroupRole };
+    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole };
     enum MatchRank { NoMatch, ParentMatch, KeywordMatch, CategoryMatch, NameMatch, ExactMatch };
 
     IconSections(QAbstractItemModel *menu, KCategorizedView *grid, QObject *parent)
@@ -286,7 +286,7 @@ public:
     {
         // CategoryItem consumes the original MenuModel roles through this list.
         auto roles = m_menu->roleNames();
-        roles.insert(SidebarSubgroupRole, "sidebarSubgroup");
+        roles.insert(SidebarHeadingRole, "isSidebarHeading");
         return roles;
     }
 
@@ -303,8 +303,8 @@ private:
     QVariant rowData(const Entry &entry, int role) const
     {
         switch (role) {
-        case SidebarSubgroupRole:
-            return entry.subgroup;
+        case SidebarHeadingRole:
+            return entry.heading;
         case MenuIndexRole:
             return entry.rank == NoMatch ? QModelIndex() : QModelIndex(entry.match);
         case SwitchRole: {
@@ -461,7 +461,6 @@ private:
         bool heading = false;
         MatchRank rank = NoMatch;
         QString parentTitle;
-        QString subgroup;
         QRect slot;
         int travel = 0;
         qreal initialFade = 0;
@@ -485,9 +484,7 @@ private:
 
         QHash<int, QByteArray> roleNames() const override
         {
-            auto roles = m_sections->roleNames();
-            roles.insert(SidebarHeadingRole, "isSidebarHeading");
-            return roles;
+            return m_sections->roleNames();
         }
 
         QVariant data(const QModelIndex &index, int role) const override
@@ -496,9 +493,6 @@ private:
                 return {};
             }
             const auto &entry = m_entries.at(index.row());
-            if (role == SidebarHeadingRole) {
-                return entry.heading;
-            }
             if (role == KCategorizedSortFilterProxyModel::CategoryDisplayRole) {
                 // All clickable headings are real list rows. Use a static
                 // caption for Common Settings only when the home KCM is missing.
@@ -809,30 +803,36 @@ private:
         return rows;
     }
 
-    // Keep headings out of the model's row count so page navigation, direct
-    // launches and keyboard selection all use the same indices.
+    // Headings are real rows, like the section buttons in the first column.
+    // Leave unlisted pages in menu order in the first subgroup.
     static void arrangeSubgroups(QList<Entry> &pages, const QList<Subgroup> &subgroups)
     {
-        QList<Entry> ordered;
-        for (const auto &subgroup : subgroups) {
-            for (const auto &id : subgroup.modules) {
+        QList<QList<Entry>> groups(subgroups.size());
+        for (int i = 0; i < subgroups.size(); ++i) {
+            for (const auto &id : subgroups.at(i).modules) {
                 const auto it = std::find_if(pages.begin(), pages.end(), [&id](const Entry &page) {
                     auto *item = page.source.data(MenuModel::MenuItemRole).value<MenuItem *>();
                     return item && item->metaData().pluginId() == id;
                 });
                 if (it != pages.end()) {
-                    it->subgroup = subgroup.title;
-                    ordered.append(std::move(*it));
+                    groups[i].append(std::move(*it));
                     pages.erase(it);
                 }
             }
         }
-        // Keep any other pages, including distribution additions, in menu
-        // order under the first heading. Missing modules create no empty rows.
-        for (auto &page : pages) {
-            page.subgroup = subgroups.first().title;
+        groups.first().append(std::move(pages));
+        pages.clear();
+        for (int i = 0; i < groups.size(); ++i) {
+            auto &children = groups[i];
+            if (children.isEmpty()) {
+                continue;
+            }
+            auto &heading = pages.emplaceBack(children.first().section, QModelIndex(), nullptr);
+            heading.heading = true;
+            heading.title = subgroups.at(i).title;
+            heading.rank = CategoryMatch;
+            pages.append(std::move(children));
         }
-        pages.append(std::move(ordered));
     }
 
     void showChildren(QList<Entry> &rows)
@@ -1459,7 +1459,7 @@ public:
             load();
             return;
         }
-        const auto previous = pane->grab(area);
+        const auto previous = direction.y() ? capturePageContents(pane, area) : pane->grab(area);
         // Keep the new pane empty. Take the window style from the same
         // position, without rendering any of the previous child widgets.
         auto *top = pane->window();
@@ -1508,6 +1508,48 @@ public:
     std::function<void()> onFinished;
 
 private:
+    static QPixmap capturePageContents(QWidget *pane, const QRect &area)
+    {
+        // Keep the window gradient fixed during vertical slides. DrawChildren
+        // omits the widget's window fill, but Kirigami also paints it inside
+        // the scene. Hide just those window surfaces for the synchronous
+        // capture so lists, fields and other controls retain their own fills.
+        const auto windowColor = pane->palette().color(QPalette::Window);
+        QList<QPair<QPointer<QQuickItem>, qreal>> hidden;
+        for (auto *view : pane->findChildren<QQuickWidget *>()) {
+            auto *root = view->rootObject();
+            auto *stack = root ? root->property("pageStack").value<QQuickItem *>() : nullptr;
+            if (!view->isVisible() || !stack) {
+                continue;
+            }
+            auto *page = stack->property("currentItem").value<QQuickItem *>();
+            const auto themeColor = root->property("color").value<QColor>();
+            for (auto *item : {root, stack, page}) {
+                auto *surface = item ? item->property("background").value<QQuickItem *>() : nullptr;
+                if (!surface || !surface->opacity()) {
+                    continue;
+                }
+                const auto color = surface->property("color").value<QColor>();
+                if (color.isValid() && (color == windowColor || color == themeColor)) {
+                    hidden.append({surface, surface->opacity()});
+                    surface->setOpacity(0);
+                }
+            }
+        }
+
+        const qreal scale = pane->devicePixelRatioF();
+        QPixmap contents(area.size() * scale);
+        contents.setDevicePixelRatio(scale);
+        contents.fill(Qt::transparent);
+        pane->render(&contents, {}, QRegion(area), QWidget::DrawChildren);
+        for (const auto &[item, opacity] : std::as_const(hidden)) {
+            if (item) {
+                item->setOpacity(opacity);
+            }
+        }
+        return contents;
+    }
+
     void removeCover()
     {
         if (!m_cover) {
@@ -2292,7 +2334,7 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
     });
 }
 
-void ClassicNavigation::showGroup(const QModelIndex &group)
+void ClassicNavigation::showGroup(const QModelIndex &group, const QModelIndex &heading)
 {
     auto *modules = m_controller->moduleView();
     pageLoading(group.data(Qt::DisplayRole).toString());
@@ -2300,9 +2342,19 @@ void ClassicNavigation::showGroup(const QModelIndex &group)
     m_sections->setGroup(group, m_layout == Sidebar);
     modules->closeModules();
     m_page = QModelIndex();
+    m_subgroup = heading;
+    const auto title = heading.isValid() ? heading.data().toString() : m_sections->groupTitle();
     QList<QPersistentModelIndex> pages;
-    for (int row = 0; row < m_sections->rowCount(); ++row) {
-        pages.append(m_sections->index(row, 0).data(IconSections::MenuIndexRole).toModelIndex());
+    // The pinned parent spans every page. A subgroup ends at the next heading.
+    for (int row = heading.row() + 1; row < m_grid->model()->rowCount(); ++row) {
+        const auto child = m_grid->model()->index(row, 0);
+        if (child.data(IconSections::SidebarHeadingRole).toBool()) {
+            if (heading.isValid()) {
+                break;
+            }
+            continue;
+        }
+        pages.append(child.data(IconSections::MenuIndexRole).toModelIndex());
     }
     auto openChild = [this](const QString &id) {
         for (int row = 0; inGroup() && row < m_grid->model()->rowCount(); ++row) {
@@ -2316,7 +2368,7 @@ void ClassicNavigation::showGroup(const QModelIndex &group)
         }
     };
     m_hasPage = true;
-    modules->showGroup(createGroupSettings(modules, m_sections->groupTitle(), pages, openChild));
+    modules->showGroup(createGroupSettings(modules, title, pages, openChild));
     updateWidgets();
     if (isIconView()) {
         m_pageTransition->start();
@@ -2351,7 +2403,10 @@ int ClassicNavigation::sidebarRow() const
 
 int ClassicNavigation::sidebarPageRow() const
 {
-    return inGroup() ? activeIcon().row() : (m_modulePages ? m_modulePageRow : -1);
+    if (inGroup()) {
+        return m_page.isValid() ? activeIcon().row() : m_subgroup.row();
+    }
+    return m_modulePages ? m_modulePageRow : -1;
 }
 
 QString ClassicNavigation::sidebarTitle() const
@@ -2413,7 +2468,7 @@ void ClassicNavigation::openSidebarItem(int row)
     }
     const auto group = item.data(IconSections::GroupRole).toModelIndex();
     if (group.isValid()) {
-        if (inGroup() && group == m_sections->groupPage() && !m_page.isValid()) {
+        if (inGroup() && group == m_sections->groupPage() && !m_page.isValid() && !m_subgroup.isValid()) {
             Q_EMIT sidebarSelectionChanged();
         } else {
             openGroup(group);
@@ -2429,7 +2484,16 @@ void ClassicNavigation::openGroupPage(int row)
         m_modulePageRow = row;
         Q_EMIT sidebarSelectionChanged();
     } else if (inGroup()) {
-        activate(m_grid->model()->index(row, 0));
+        const auto item = m_grid->model()->index(row, 0);
+        if (m_layout == Sidebar && item.data(IconSections::SidebarHeadingRole).toBool()) {
+            if (row == sidebarPageRow() || !m_controller->moduleView()->resolveChanges()) {
+                Q_EMIT sidebarSelectionChanged();
+                return;
+            }
+            showGroup(m_sections->groupPage(), item);
+        } else {
+            activate(item);
+        }
     }
 }
 
@@ -2510,6 +2574,7 @@ void ClassicNavigation::pageOpened(QModelIndex index)
         m_sections->selectParent(m_filter->mapFromSource(index), m_layout == Sidebar);
     }
     m_page = index;
+    m_subgroup = QModelIndex();
     m_hasPage = true;
     if (m_layout == Icons) {
         QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
