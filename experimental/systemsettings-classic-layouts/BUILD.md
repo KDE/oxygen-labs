@@ -89,6 +89,30 @@ The launcher extracts the upstream source into `.preview/source`, applies
 Make edits in `src/` and the patch. Changes in `.preview/source` can be
 overwritten when rebuilding.
 
+## Optional Backups module
+
+The installed Backups module can block the GUI thread while it checks
+for backup tools and scans folders. To test the responsive version, build
+the [Kup patch](kup-6.8.2.patch) against Plasma 6.8.2. This also requires
+the Kup build dependencies, including libgit2, Plasma, Solid and KIdleTime.
+The following commands build only the settings module in the preview
+cache. They leave the backup daemon and installed plugins untouched.
+
+```bash
+mkdir -p .preview
+kup=$(mktemp -d .preview/kup.XXXXXXXX)
+curl -fL https://download.kde.org/stable/plasma/6.8.2/kup-6.8.2.tar.xz -o "$kup/kup.tar.xz"
+echo "413d5edebd5590d47a274f26d8a5e92bb17808263e25e78fd6fe0b28ca0923f2  $kup/kup.tar.xz" | sha256sum -c - &&
+    tar -xf "$kup/kup.tar.xz" -C "$kup" --strip-components=1 &&
+    patch -d "$kup" -p1 < kup-6.8.2.patch &&
+    cmake -S "$kup" -B "$kup/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr &&
+    cmake --build "$kup/build" --target kcm_kup --parallel 4
+QT_PLUGIN_PATH="$PWD/$kup/build/bin${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" SYSTEMSETTINGS_PREVIEW_ICONS=1 ./preview kcm_kup
+```
+
+The plugin search path applies to that launch only. Use **All Settings**
+to return to the grid and open **Backups** again to check the animation.
+
 ## Build only the Oxygen fix
 
 For regular KDE System Settings with the original sidebar, you can build the
@@ -130,27 +154,46 @@ binary and desktop launcher untouched.
   View, or **Configure** in Classic Tree View. Restart the preview to
   check that it remembers your choice.
 - In Icon View, open Animations, Spell Check and Screen Edges. Check that
-  **Overview**, the menu and the module title share a single row. Resize
+  **All Settings**, the menu and the module title share a single row. Resize
   the window and switch to Sidebar View to check the title position.
 - In Icon View, press **Ctrl+F** and search for Keyboard. Check that results
   appear beside Input Devices without adding a row. Press **Enter** to open
   Keyboard, then **Alt+Home** to return to the overview.
 - Select **Input Devices** in Icon View. If a mouse or touchpad is available,
   check the common settings, change a value and use **Reset**. Select
-  **Touchpad**, then **Mouse**. Only the settings above the grid should
-  change. Use the back arrow to return to the common settings.
+  **Touchpad**, then **Mouse**. Only the settings beside the list should
+  change. Select the **Input Devices** title to return to common settings.
+  Check that the **All Settings** arrow takes you straight to the landing
+  page from both the group overview and an individual settings page.
 - In **Text & Fonts**, check that the group opens with three font choices.
   Open **Fonts**, then **Font Management**. The second page should slide
   in from the right and **Fonts** should return from the left. Check that
-  the icon grid stays put and the action row remains below it.
+  the sidebar stays put and the action row spans the bottom of the window.
+- Check a fast page and a slow page in **Colors & Themes**. The outgoing
+  page should slide away over an empty pane. At the end of the slide, a
+  ready page should appear directly. Only a pending page should show
+  Kirigami’s loading message. Loads under a second should skip the fade.
+  Longer loads should crossfade from the message. Select another
+  row or **All Settings** during loading and check for a stale overlay.
+- With the optional Backups module built, open **Backups** from All
+  Settings and again from search. Check that
+  the same one-second rule applies to the plan list or missing-tools
+  message. Return to All Settings while it loads. The grid should stay
+  visible. With a saved plan, also return from **Configure → Sources**
+  during a folder scan and check that navigation responds immediately.
 - In **Date & Time**, choose fixed times, then use **Reset**. Check that
   the time fields follow the selected mode. Open the **Date & Time** icon
   and check that the full editor opens even though its title matches the group.
 - Repeat at a narrow width, with animations disabled and with a pending
   edit. Cancelling a page change should retain both the edit and selection.
-- In **Colors & Themes**, shrink the window and scroll to the second row
-  of icons. Open a page and check that its icon remains visible. Repeat
-  with a dark color scheme using `./preview --system-style`.
+- In **Colors & Themes**, check that **Global Theme**, **Colors** and
+  **Application Style** line up as siblings under the group title. The
+  sidebar divider should reach the toolbar. Shrink the window and scroll
+  the list. The title should stay in place above the rows. Select a row
+  and check that it stays visible and highlighted. Click the title to
+  reopen the common settings. Only the title should be selected. Click
+  it again to check that the group stays open. Repeat with a dark color
+  scheme using `./preview --system-style`.
 - With the pointer outside the grid, check the status dots under Bluetooth,
   Wi-Fi & Internet, Sound and Thunderbolt. Hover over each icon and move
   down to its switch. Move away to restore the dot. Search for Keyboard,

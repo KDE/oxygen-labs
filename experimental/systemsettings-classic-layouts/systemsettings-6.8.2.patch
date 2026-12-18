@@ -13,10 +13,11 @@ index b197a739..513d504c 100644
      SettingsBase.cpp
      SettingsBase.h
      SidebarMode.cpp
-@@ -28,4 +32,10 @@
+@@ -28,4 +32,11 @@
      qml/CategoryItem.qml
      qml/HamburgerMenuButton.qml
 +    qml/IconHeader.qml
++    qml/GroupSidebar.qml
 +    qml/QuickSwitch.qml
 +    qml/BluetoothSwitch.qml
 +    qml/NetworkSwitch.qml
@@ -24,7 +25,7 @@ index b197a739..513d504c 100644
 +    qml/ThunderboltSwitch.qml
      qml/IntroPage.qml
      qml/Main.qml
-@@ -38,1 +48,8 @@
+@@ -38,1 +49,8 @@
 +find_package(KF6Sonnet QUIET)
 +find_package(KF6NetworkManagerQt QUIET)
 +target_compile_definitions(systemsettings PRIVATE
@@ -33,7 +34,7 @@ index b197a739..513d504c 100644
 +)
 +
  target_compile_definitions(systemsettings PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
-@@ -45,3 +62,6 @@
+@@ -45,3 +63,6 @@
      KF6::KCMUtils
 +    KF6::KCMUtilsQuick
 +    $<TARGET_NAME_IF_EXISTS:KF6::SonnetCore>
@@ -151,7 +152,10 @@ index 414ce7cd..b00410e8 100644
 +
      menu->winId();
      menu->windowHandle()->setTransientParent(d->quickWidget->window()->windowHandle());
-@@ -318,6 +333,9 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList
+@@ -318,6 +333,12 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList
++    if (d->navigation) {
++        d->navigation->pageLoading(mi->name());
++    }
      d->moduleView->closeModules();
  
      d->moduleView->loadModule(activeModule, args);
@@ -161,7 +165,7 @@ index 414ce7cd..b00410e8 100644
  
      if (activeModule.model() == d->categorizedModel) {
          const int newCategoryRow = activeModule.row();
-@@ -638,7 +656,15 @@ void SidebarMode::initWidget()
+@@ -638,7 +659,15 @@ void SidebarMode::initWidget()
  
      d->mainLayout->addWidget(d->quickWidget);
      d->moduleView->hide();
@@ -178,7 +182,7 @@ index 414ce7cd..b00410e8 100644
  
      if (!startupModule().isEmpty()) {
          initPlaceHolderWidget();
-@@ -734,7 +760,11 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
+@@ -734,7 +763,11 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
  
  void SidebarMode::giveFocus()
  {
@@ -287,12 +291,59 @@ index 64abe539..bcb79a79 100644
 diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 --- a/app/ModuleView.cpp
 +++ b/app/ModuleView.cpp
-@@ -165,3 +165,3 @@
-     rootLayout->addWidget(d->mCustomHeader);
+@@ -138,4 +138,5 @@
+     QPushButton *mDefault = nullptr;
+     QPushButton *mHelp = nullptr;
++    QVBoxLayout *mGridColumn = nullptr;
+     std::shared_ptr<QQmlEngine> engine;
+     QIcon mApplyIcon;
+@@ -152,17 +153,26 @@
+     , d(new Private())
+ {
+-    auto rootLayout = new QVBoxLayout(this);
+-    rootLayout->setContentsMargins(0, 0, 0, 0);
+-    rootLayout->setSpacing(0);
+-    // Configure a layout first
+-    d->mLayout = new QVBoxLayout();
+-    // Create the Page Widget
+-    d->mPageWidget = new KPageWidget(this);
+-    d->mCustomHeader = new CustomTitle(this);
+-    d->mCustomHeader->setVisible(false);
+-
+-    rootLayout->addWidget(d->mCustomHeader);
 -    rootLayout->addItem(d->mLayout);
-+    rootLayout->addLayout(d->mLayout);
-     // d->mPageWidget->setPageHeader(d->mCustomHeader);
-@@ -626,4 +626,49 @@
+-    // d->mPageWidget->setPageHeader(d->mCustomHeader);
++    // Only the content row splits into columns. Keep the dialog buttons
++    // in the outer layout so they span both the icon panel and the page.
++    d->mLayout = new QVBoxLayout(this);
++    d->mLayout->setContentsMargins(0, 0, 0, 0);
++    d->mLayout->setSpacing(0);
++    auto *content = new QHBoxLayout;
++    content->setSpacing(0);
++    d->mLayout->addLayout(content, 1);
++    d->mGridColumn = new QVBoxLayout;
++    content->addLayout(d->mGridColumn);
++
++    // Clip page transitions to the settings side of the window.
++    auto *pane = new QWidget(this);
++    content->addWidget(pane, 1);
++    auto *page = new QVBoxLayout(pane);
++    page->setContentsMargins(0, 0, 0, 0);
++    page->setSpacing(0);
++    d->mCustomHeader = new CustomTitle(pane);
++    d->mCustomHeader->hide();
++    page->addWidget(d->mCustomHeader);
++    d->mPageWidget = new KPageWidget(pane);
++    page->addWidget(d->mPageWidget, 1);
+     d->mPageWidget->layout()->setContentsMargins(0, 0, 0, 0);
+
+@@ -172,5 +182,4 @@
+     gridLayout->setHorizontalSpacing(0);
+
+-    d->mLayout->addWidget(d->mPageWidget);
+     // Create the dialog
+     d->mButtons = new QDialogButtonBox(Qt::Horizontal, this);
+@@ -626,4 +635,49 @@
  }
 
 +QWidget *ModuleView::pageArea() const
@@ -323,10 +374,10 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 +    stateChanged();
 +}
 +
-+// Share the native action row with the active module below the icon grid.
++// Keep the icons below the shared Back and menu controls.
 +void ModuleView::insertPageGrid(QWidget *grid)
 +{
-+    d->mLayout->insertWidget(d->mLayout->indexOf(d->mButtons), grid);
++    d->mGridColumn->addWidget(grid);
 +}
 +
 +// Standalone icon pages share the title row with the navigation controls.
@@ -342,6 +393,12 @@ diff --git a/app/ModuleView.cpp b/app/ModuleView.cpp
 +
  void ModuleView::setHeaderHeight(qreal height)
  {
+@@ -633,4 +687,5 @@
+
+     d->mCustomHeader->setMinimumHeight(height);
++    d->mGridColumn->setContentsMargins(0, qRound(height), 0, 0);
+ }
+
 diff --git a/app/ModuleView.h b/app/ModuleView.h
 --- a/app/ModuleView.h
 +++ b/app/ModuleView.h

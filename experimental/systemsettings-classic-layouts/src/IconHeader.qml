@@ -13,13 +13,14 @@ Kirigami.AbstractApplicationHeader {
     property QtObject navigation
     property QtObject moduleStack
     property bool overview: true
-    property string groupTitle
-    readonly property bool atRoot: overview && !groupTitle
     property bool noMatches: false
     readonly property int fadeDuration: Kirigami.Units.longDuration
     property int inset: 0
     readonly property int slideDuration: Kirigami.Units.longDuration
-    readonly property int columnWidth: 15 * Kirigami.Units.gridUnit
+    property int panelWindowWidth: 0
+    // Use Sidebar View's column width, yielding room for narrow forms.
+    readonly property int columnWidth: panelWindowWidth === 0 ? 15 * Kirigami.Units.gridUnit
+        : Math.min(15 * Kirigami.Units.gridUnit, Math.max(11 * Kirigami.Units.gridUnit, Math.round(panelWindowWidth / 3)))
 
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -60,7 +61,7 @@ Kirigami.AbstractApplicationHeader {
             Kirigami.SearchField {
                 id: search
                 Layout.fillWidth: true
-                visible: header.atRoot
+                visible: header.overview
                 onTextChanged: header.navigation?.filterIcons(text)
                 // Filter on typing, but open only on an explicit Enter.
                 autoAccept: false
@@ -74,7 +75,7 @@ Kirigami.AbstractApplicationHeader {
             QQC.ToolButton {
                 id: back
                 Layout.fillWidth: true
-                visible: !header.atRoot
+                visible: !header.overview
                 implicitHeight: menuButton.implicitHeight
                 Accessible.name: overviewLabel.text
                 // Match SubCategoryPage. Some native styles paint the button's
@@ -89,17 +90,17 @@ Kirigami.AbstractApplicationHeader {
                     QQC.Label {
                         id: overviewLabel
                         Layout.fillWidth: true
-                        text: header.groupTitle || i18n("Overview")
+                        text: i18n("All Settings")
                         elide: Text.ElideRight
                     }
                 }
-                onClicked: header.navigation.back()
+                onClicked: header.navigation.overview()
                 KeyNavigation.right: menuButton
             }
 
             HamburgerMenuButton {
                 id: menuButton
-                KeyNavigation.left: header.atRoot ? search : back
+                KeyNavigation.left: header.overview ? search : back
             }
         }
 
@@ -110,7 +111,7 @@ Kirigami.AbstractApplicationHeader {
             Layout.leftMargin: Kirigami.Units.gridUnit
             maximumLineCount: 1
             elide: Text.ElideRight
-            text: header.groupTitle || (header.noMatches ? i18n("No matching settings") : i18n("All Settings"))
+            text: header.noMatches ? i18n("No matching settings") : i18n("All Settings")
         }
     }
 

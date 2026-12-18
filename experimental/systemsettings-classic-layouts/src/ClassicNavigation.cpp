@@ -8,6 +8,7 @@
 #include "ModuleView.h"
 #include "SidebarMode.h"
 
+#include <KBusyIndicatorWidget>
 #include <KCategorizedView>
 #include <KCategoryDrawer>
 #include <KConfigGroup>
@@ -21,17 +22,23 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QBoxLayout>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
+#include <QScreen>
 #include <QShortcut>
+#include <QStyleOptionFocusRect>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeView>
@@ -226,6 +233,12 @@ public:
     int rowCount(const QModelIndex &parent = {}) const override
     {
         return parent.isValid() ? 0 : m_rows.size();
+    }
+
+    QHash<int, QByteArray> roleNames() const override
+    {
+        // CategoryItem consumes the original MenuModel roles through this list.
+        return m_menu->roleNames();
     }
 
     QVariant data(const QModelIndex &index, int role) const override
@@ -739,7 +752,8 @@ public:
         ink.setAlphaF(0.72);
         p->setPen(ink);
         const auto title = index.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString();
-        p->drawText(bounds.adjusted(8, 0, -8, 0), Qt::AlignLeading | Qt::AlignVCenter, title);
+        const auto label = bounds.adjusted(8, 0, -8, 0);
+        p->drawText(label, Qt::AlignLeading | Qt::AlignVCenter, p->fontMetrics().elidedText(title, Qt::ElideRight, label.width()));
         p->restore();
     }
 };
@@ -1009,6 +1023,18 @@ QMenu *menuButton(QToolBar *bar, const QString &icon, const QString &label)
     bar->addWidget(button);
     return menu;
 }
+
+// A KCM can run synchronous setup on the GUI thread. Present the first
+// moving frame before entering that code, without pumping input events.
+void startSlide(QVariantAnimation &motion, QWidget *host, int resumeTime = 0)
+{
+    motion.setEasingCurve(QEasingCurve::InOutQuad);
+    motion.start();
+    const auto refresh = host->screen()->refreshRate();
+    const int firstFrame = qRound(1000.0 / (refresh > 0 ? refresh : 60.0));
+    motion.setCurrentTime(resumeTime ? resumeTime : qMin(firstFrame, motion.duration() / 4));
+    host->repaint();
+}
 }
 
 // Keep the incoming page live. The outgoing frame lives only until the slide
@@ -1035,12 +1061,16 @@ public:
         addWidget(m_page);
         m_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
         m_previous->hide();
-        m_motion.setEasingCurve(QEasingCurve::InOutCubic);
         m_motion.setEndValue(0);
         connect(&m_motion, &QVariantAnimation::valueChanged, this, [this] {
             positionPages();
         });
         connect(&m_motion, &QVariantAnimation::finished, this, &IconPageSlide::finish);
+    }
+
+    QAbstractAnimation *animation()
+    {
+        return &m_motion;
     }
 
     void addGrid(QWidget *grid)
@@ -1050,12 +1080,13 @@ public:
 
     void showBody(bool visible)
     {
+        m_leavingGrid = false;
         m_body->setVisible(visible);
     }
 
     QPixmap capture()
     {
-        // InOutCubic is symmetric. Reversing mid-slide should resume at the
+        // The curve is symmetric. Reversing mid-slide should resume at the
         // same position instead of jumping all the way to the other page.
         m_resumeTime = m_distance ? m_motion.duration() - m_motion.currentTime() : 0;
         finish();
@@ -1078,8 +1109,10 @@ public:
         m_previous->setGeometry(host->rect());
         m_previous->show();
         m_motion.setStartValue(m_distance);
-        m_motion.start();
-        m_motion.setCurrentTime(m_resumeTime);
+        // Until the incoming page replaces the grid, keep that live
+        // grid offscreen. Hiding it here would also move keyboard focus.
+        m_leavingGrid = forward;
+        startSlide(m_motion, host, m_resumeTime);
         positionPages();
     }
 
@@ -1090,6 +1123,7 @@ public:
         }
         m_motion.stop();
         m_distance = 0;
+        m_leavingGrid = false;
         m_previous->hide();
         m_previous->clear();
         positionPages();
@@ -1110,11 +1144,12 @@ public:
         if (!geometry().isValid()) {
             return;
         }
-        const int offset = m_distance ? m_motion.currentValue().toInt() : 0;
+        const int position = m_distance ? m_motion.currentValue().toInt() : 0;
+        const int offset = m_leavingGrid ? m_distance : position;
         m_page->setGeometry(contentsRect().translated(offset, 0));
         m_header->move(offset + (parentWidget()->isRightToLeft() ? parentWidget()->width() - m_header->width() : 0), 0);
         if (m_distance) {
-            m_previous->move(offset - m_distance, 0);
+            m_previous->move(position - m_distance, 0);
         }
     }
 
@@ -1126,100 +1161,437 @@ private:
     QVariantAnimation m_motion;
     int m_distance = 0;
     int m_resumeTime = 0;
+    bool m_leavingGrid = false;
 };
 
-// Keep the interactive grid and button row stationary. The incoming page
-// stays live, including QQuickWidgets that composite over ordinary widgets.
-class GroupPageSlide final : public QLabel
+// The pinned category title is the group's overview button. Its checked
+// state follows the displayed page, including cancelled page changes.
+class GroupTitleButton final : public QToolButton
 {
 public:
-    explicit GroupPageSlide(ModuleView *view)
-        : QLabel(view)
-        , m_view(view)
-        , m_page(view->pageArea())
+    GroupTitleButton(KCategorizedView *grid, QWidget *parent)
+        : QToolButton(parent)
+        , m_grid(grid)
     {
-        hide();
-        setAutoFillBackground(true);
-        setAlignment(Qt::AlignLeft | Qt::AlignTop);
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        m_page->installEventFilter(this);
-        m_view->installEventFilter(this);
-        m_motion.setEndValue(0);
-        m_motion.setEasingCurve(QEasingCurve::InOutCubic);
-        connect(&m_motion, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            if (m_distance) {
-                position(value.toInt());
-            }
-        });
-        connect(&m_motion, &QVariantAnimation::finished, this, &GroupPageSlide::finish);
+        setCheckable(true);
+        setFocusPolicy(Qt::StrongFocus);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover);
     }
 
-    void capture(int duration)
+    QSize sizeHint() const override
     {
-        finish();
-        if (duration <= 1 || !m_view->isVisible()) {
+        QStyleOption option;
+        option.initFrom(this);
+        return QSize(0, margin + m_grid->categoryDrawer()->categoryHeight(m_grid->model()->index(0, 0), option));
+    }
+
+protected:
+    void nextCheckState() override {} // Only selectPage() commits a selection.
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            click();
             return;
         }
-        m_motion.setDuration(duration);
-        // The QML title is part of the page, the QWidget title is separate.
-        // Leave both out of the outgoing snapshot.
-        auto area = m_page->geometry();
-        area.setTop(qMax(area.top(), qRound(m_view->headerHeight())));
-        setPixmap(m_view->grab(area));
+        QToolButton::keyPressEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto first = m_grid->model()->index(0, 0);
+        if (!first.isValid()) {
+            return;
+        }
+        QStyleOption option;
+        option.initFrom(this);
+        option.rect = rect().adjusted(margin, margin, -margin, 0);
+        QPainter painter(this);
+        m_grid->categoryDrawer()->drawCategory(first, 0, option, &painter);
+        if (isChecked() || underMouse() || isDown()) {
+            auto tint = palette().highlight().color();
+            tint.setAlphaF(isDown() ? 0.32 : isChecked() ? 0.21 : 0.10);
+            painter.fillRect(option.rect, tint);
+        }
+        if (isChecked()) {
+            const QRect stripe(margin, margin, 3, option.rect.height());
+            painter.fillRect(QStyle::visualRect(layoutDirection(), rect(), stripe), palette().highlight());
+        }
+        if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange)) {
+            QStyleOptionFocusRect focus;
+            focus.initFrom(this);
+            focus.rect = option.rect.adjusted(1, 1, -1, -1);
+            style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, &painter, this);
+        }
+    }
+
+private:
+    static constexpr int margin = 3;
+    KCategorizedView *const m_grid;
+};
+
+// Keep the group button pinned above the scrolling Sidebar View rows.
+class GroupSidebar final : public QWidget
+{
+public:
+    GroupSidebar(QQmlEngine *engine, KCategorizedView *grid, ClassicNavigation *navigation, ModuleView *parent)
+        : QWidget(parent)
+        , title(new GroupTitleButton(grid, this))
+        , list(new QQuickWidget(engine, this))
+        , m_grid(grid)
+    {
+        setBackgroundRole(QPalette::Base);
+        setAutoFillBackground(true);
+        setFocusProxy(list);
+        auto *column = new QVBoxLayout(this);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(0);
+        column->addWidget(title);
+        column->addWidget(list, 1);
+        list->setResizeMode(QQuickWidget::SizeRootObjectToView);
+        list->setSource(QUrl(u"qrc:/qt/qml/org/kde/systemsettings/GroupSidebar.qml"_s));
+        if (!list->rootObject()) {
+            qFatal("Could not load the Icon View group sidebar");
+        }
+        list->rootObject()->setProperty("navigation", QVariant::fromValue(navigation));
+        hide();
+    }
+
+    void showGroup(bool active, const QString &name)
+    {
+        list->setAccessibleName(name);
+        list->rootObject()->setProperty("pages", QVariant::fromValue(active ? m_grid->model() : nullptr));
+        title->setText(name);
+        title->setAccessibleName(name);
+        title->setToolTip(i18n("Show common settings for %1", name));
+        setVisible(active);
+    }
+
+    void selectPage(int row)
+    {
+        title->setChecked(row < 0);
+        QMetaObject::invokeMethod(list->rootObject(), "selectPage", Q_ARG(int, row));
+    }
+
+    GroupTitleButton *const title;
+    QQuickWidget *const list;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        // Continue the list's Kirigami separator across the native title strip.
+        const auto color = list->rootObject()->property("dividerColor").value<QColor>();
+        QPainter(this).fillRect(isRightToLeft() ? 0 : width() - 1, 0, 1, list->y(), color);
+    }
+
+private:
+    KCategorizedView *const m_grid;
+};
+
+// Shared by standalone and grouped settings. Keep the header, sidebar
+// and buttons live while the incoming page paints behind the overlay.
+class SettingsPageTransition final : public QWidget
+{
+public:
+    SettingsPageTransition(ModuleView *view, QAbstractAnimation *homeSlide)
+        : QWidget(view->pageArea()->parentWidget())
+        , m_homeSlide(homeSlide)
+        , m_view(view)
+        , m_page(view->pageArea())
+        , m_previous(new QLabel(parentWidget()))
+    {
+        hide();
+        m_previous->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
+        m_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_previous->hide();
+        m_page->installEventFilter(this);
+        m_view->installEventFilter(this);
+        parentWidget()->installEventFilter(this);
+
+        auto *column = new QVBoxLayout(this);
+        column->addStretch();
+        m_spinner = new QQuickWidget(view->qmlEngine().get(), this);
+        m_spinner->setClearColor(Qt::transparent);
+        m_spinner->setAttribute(Qt::WA_AlwaysStackOnTop);
+        m_spinner->loadFromModule(u"QtQuick.Controls"_s, u"BusyIndicator"_s);
+        if (!m_spinner->rootObject()) {
+            qFatal("Could not load Qt Quick BusyIndicator");
+        }
+        m_spinner->setFixedSize(m_spinner->initialSize());
+        column->addWidget(m_spinner, 0, Qt::AlignCenter);
+        // Use the desktop's actual Kirigami.LoadingPlaceholder, including
+        // its translated heading, theme and indeterminate progress bar.
+        m_placeholder = new QQuickWidget(view->qmlEngine().get(), this);
+        m_placeholder->setResizeMode(QQuickWidget::SizeRootObjectToView);
+        m_placeholder->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        m_placeholder->setClearColor(Qt::transparent);
+        m_placeholder->setAttribute(Qt::WA_AlwaysStackOnTop);
+        m_placeholder->loadFromModule(u"org.kde.kirigami.controls"_s, u"LoadingPlaceholder"_s);
+        if (!m_placeholder->rootObject()) {
+            qFatal("Could not load Kirigami.LoadingPlaceholder");
+        }
+        auto *placeholder = m_placeholder->rootObject();
+        // Some desktop styles (notably Oxygen) report just the insets,
+        // leaving no height for the progress track itself.
+        auto *bar = placeholder->property("progressBar").value<QQuickItem *>();
+        if (bar) {
+            const qreal insets = bar->property("topInset").toReal() + bar->property("bottomInset").toReal();
+            if (bar->implicitHeight() <= insets) {
+                bar->setVisible(false);
+                m_useSpinner = true;
+            }
+        }
+        auto adjustHeight = [this, placeholder] {
+            m_placeholder->setFixedHeight(qCeil(placeholder->implicitHeight()));
+        };
+        connect(placeholder, &QQuickItem::implicitHeightChanged, this, adjustHeight);
+        adjustHeight();
+        column->addWidget(m_placeholder);
+        column->addStretch();
+        m_spinner->hide();
+        m_placeholder->hide();
+
+        m_wait.setSingleShot(true);
+        m_wait.setTimerType(Qt::PreciseTimer);
+        connect(&m_wait, &QTimer::timeout, this, &SettingsPageTransition::checkPage);
+        // A slide belongs to navigation. Finishing a load must not stop it.
+        m_slide.setStartValue(0);
+        connect(&m_slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_previous->move(value.toInt(), m_previous->y());
+        });
+        connect(&m_slide, &QVariantAnimation::finished, this, [this] {
+            clearSnapshot();
+            checkPage();
+        });
+        connect(m_homeSlide, &QAbstractAnimation::stateChanged, this, [this](QAbstractAnimation::State state) {
+            if (state == QAbstractAnimation::Stopped && m_phase != Idle) {
+                m_wait.start(0);
+            }
+        });
+
+        m_fade.setStartValue(1.0);
+        m_fade.setEndValue(0.0);
+        m_fade.setEasingCurve(QEasingCurve::InOutCubic);
+        connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_placeholder->rootObject()->setOpacity(value.toReal());
+            m_spinner->rootObject()->setOpacity(value.toReal());
+            update();
+        });
+        connect(&m_fade, &QVariantAnimation::finished, this, &SettingsPageTransition::endLoading);
+    }
+
+    void setForward(bool forward)
+    {
+        m_forward = forward;
+    }
+
+    void capture(const QString &name, int duration, bool fromHome)
+    {
+        finish();
+        m_elapsed.start();
+        m_phase = Constructing;
+        m_fade.setDuration(duration);
+        m_placeholder->rootObject()->setProperty("text", i18n("Loading %1…", name));
+        if (fromHome || !m_view->isVisible()) {
+            // The grid already supplies its own whole-window slide.
+            return;
+        }
+
+        // Slide the outgoing picture over a blank pane. The new KCM can
+        // lay out and paint at its final position underneath from the start.
+        const auto area = pageRect();
+        if (duration > 1) {
+            m_previous->setPixmap(parentWidget()->grab(area));
+            m_previous->setGeometry(area);
+        }
+        coverQuickWidgets();
         setGeometry(area);
         raise();
         show();
+        if (duration > 1) {
+            m_previous->raise();
+            m_previous->show();
+            m_slide.setDuration(duration);
+            m_slide.setEndValue(m_forward != isRightToLeft() ? -area.width() : area.width());
+            startSlide(m_slide, parentWidget());
+        }
     }
 
-    void start(bool fromRight)
+    void start()
     {
-        if (isHidden()) {
+        if (m_phase != Constructing) {
             return;
         }
         m_view->layout()->activate();
-        m_distance = fromRight ? width() : -width();
-        position(m_distance);
-        m_motion.setStartValue(m_distance);
-        m_motion.start();
+        parentWidget()->layout()->activate();
+        setGeometry(pageRect());
+        coverQuickWidgets();
+        if (isHidden()) {
+            raise();
+            show();
+        }
+        m_phase = Waiting;
+        checkPage();
     }
 
     void finish()
     {
-        m_motion.stop();
-        if (m_distance) {
-            m_distance = 0;
-            position(0);
-        }
-        hide();
-        clear();
+        m_slide.stop();
+        clearSnapshot();
+        endLoading();
     }
 
 protected:
     bool eventFilter(QObject *target, QEvent *event) override
     {
-        if (target == m_view && (event->type() == QEvent::Resize || event->type() == QEvent::Hide)) {
+        if (target == m_view && event->type() == QEvent::Hide) {
             finish();
-        } else if (target == m_page && m_distance && event->type() == QEvent::Move && m_page->x() != m_offset) {
-            // A newly loaded KCM can trigger a second layout pass as its
-            // size hints settle. Keep it at the current animation position.
-            m_page->move(m_offset, m_page->y());
+        } else if (target == parentWidget() && event->type() == QEvent::Resize && !isHidden()) {
+            setGeometry(pageRect());
+        } else if (target == m_page && m_phase == Painting && event->type() == QEvent::Paint) {
+            // Let the paint finish before exposing the new page.
+            m_phase = Painted;
+            m_wait.start(0);
         }
-        return QLabel::eventFilter(target, event);
+        return QWidget::eventFilter(target, event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        // Keep the overlay non-opaque so Qt paints the live page underneath.
+        QPainter painter(this);
+        painter.setOpacity(m_placeholder->rootObject()->opacity());
+        painter.fillRect(rect(), palette().window());
     }
 
 private:
-    void position(int offset)
+    void clearSnapshot()
     {
-        m_offset = offset;
-        m_page->move(offset, m_page->y());
-        move(offset - m_distance, y());
+        m_previous->hide();
+        m_previous->clear();
     }
 
+    void endLoading()
+    {
+        m_wait.stop();
+        m_fade.stop();
+        m_phase = Idle;
+        hide();
+        for (auto &quick : m_raised) {
+            if (quick) {
+                quick->setAttribute(Qt::WA_AlwaysStackOnTop);
+                quick->update();
+            }
+        }
+        m_raised.clear();
+        m_spinner->hide();
+        m_placeholder->hide();
+        m_placeholder->rootObject()->setOpacity(1.0);
+        m_spinner->rootObject()->setOpacity(1.0);
+        setAttribute(Qt::WA_TransparentForMouseEvents, false);
+    }
+
+    QRect pageRect() const
+    {
+        auto area = parentWidget()->rect();
+        area.setTop(qRound(m_view->headerHeight()));
+        return area;
+    }
+
+    void coverQuickWidgets()
+    {
+        // KCModuleQml normally paints above QWidget siblings. Restore its
+        // special stacking when this page transition ends.
+        for (auto *quick : m_page->findChildren<QQuickWidget *>()) {
+            if (quick->isVisible() && quick->testAttribute(Qt::WA_AlwaysStackOnTop)) {
+                m_raised.append(quick);
+                quick->setAttribute(Qt::WA_AlwaysStackOnTop, false);
+            }
+        }
+    }
+
+    bool pageBusy() const
+    {
+        // A native KCM can mark its initial, whole-page busy indicator.
+        // Ignore spinners belonging to individual actions or background jobs.
+        if (m_page->findChild<KBusyIndicatorWidget *>(u"kcmLoadingIndicator"_s)) {
+            return true;
+        }
+        for (auto *quick : m_page->findChildren<QQuickWidget *>()) {
+            if (!quick->isVisible()) {
+                continue;
+            }
+            if (quick->status() == QQuickWidget::Loading) {
+                return true;
+            }
+            // Only watch the current page. Individual controls may stay busy
+            // in the background without preventing use of the module.
+            auto *root = quick->rootObject();
+            auto *stack = root ? root->property("pageStack").value<QObject *>() : nullptr;
+            auto *page = stack ? stack->property("currentItem").value<QObject *>() : root;
+            if (page && (page->property("loading").toBool() || page->property("busy").toBool())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void checkPage()
+    {
+        if (m_phase == Idle || m_phase == Constructing) {
+            return;
+        }
+        // Use the animation's actual completion, including early reversals
+        // and reduced motion. A timer based on the style duration can drift.
+        const bool sliding = m_slide.state() == QAbstractAnimation::Running || m_homeSlide->state() == QAbstractAnimation::Running;
+        if (pageBusy()) {
+            m_phase = Waiting;
+            if (!sliding) {
+                m_spinner->setVisible(m_useSpinner);
+                m_placeholder->show();
+                m_wait.start(32);
+            }
+            return;
+        }
+        if (m_phase != Painted) {
+            m_phase = Painting;
+            m_page->update();
+            return;
+        }
+        if (sliding) {
+            return;
+        }
+
+        // An already-rendered page replaces the blank pane immediately.
+        // Only a loader that was actually shown can fade out.
+        if (m_placeholder->isHidden() || m_fade.duration() <= 1 || m_elapsed.elapsed() < minimumLoadForFadeMs) {
+            endLoading();
+            return;
+        }
+        m_wait.stop();
+        m_phase = Idle;
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_fade.start();
+    }
+
+    static constexpr int minimumLoadForFadeMs = 1000;
+    QAbstractAnimation *const m_homeSlide;
     ModuleView *const m_view;
     QWidget *const m_page;
-    QVariantAnimation m_motion;
-    int m_distance = 0;
-    int m_offset = 0;
+    QLabel *const m_previous;
+    QQuickWidget *m_spinner;
+    QQuickWidget *m_placeholder;
+    bool m_useSpinner = false;
+    QList<QPointer<QQuickWidget>> m_raised;
+    QTimer m_wait;
+    QElapsedTimer m_elapsed;
+    QVariantAnimation m_slide;
+    QVariantAnimation m_fade;
+    enum Phase { Idle, Constructing, Waiting, Painting, Painted };
+    Phase m_phase = Idle;
+    bool m_forward = true;
 };
 
 ClassicNavigation::ClassicNavigation(SidebarMode *controller,
@@ -1237,7 +1609,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     , m_layouts(new QActionGroup(this))
     , m_iconHeader(new QQuickWidget(sidebar->engine(), window->parentWidget()))
     , m_slide(new IconPageSlide(window, content, m_iconHeader))
-    , m_groupSlide(new GroupPageSlide(controller->moduleView()))
+    , m_pageTransition(new SettingsPageTransition(controller->moduleView(), m_slide->animation()))
     , m_search(new QLineEdit(m_toolbar))
     , m_filter(new ClassicFilter(controller))
     , m_grid(new IconGrid(sidebar->engine()))
@@ -1349,7 +1721,15 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     icons->setSourceModel(m_sections);
     m_grid->setModel(icons);
     static_cast<IconGrid *>(m_grid)->trackSwitches(m_sections, controller);
-    m_grid->installEventFilter(this);
+    m_groupSidebar = new GroupSidebar(sidebar->engine(), m_grid, this, controller->moduleView());
+    m_groupSidebar->title->installEventFilter(this);
+    m_groupSidebar->list->installEventFilter(this);
+    controller->moduleView()->insertPageGrid(m_groupSidebar);
+    connect(m_groupSidebar->title, &QToolButton::clicked, this, [this] {
+        if (inGroup() && m_page.isValid()) {
+            openGroup(m_sections->groupPage());
+        }
+    });
 
     m_tree->setAccessibleName(i18n("Settings pages"));
     m_tree->setHeaderHidden(true);
@@ -1414,7 +1794,7 @@ bool ClassicNavigation::eventFilter(QObject *watched, QEvent *event)
 {
     // Handle Back when the icon panel has focus. Leave shortcuts inside
     // a settings page to the module itself.
-    if (watched == m_grid && isIconView() && m_sections->groupPage().isValid()
+    if ((watched == m_groupSidebar->list || watched == m_groupSidebar->title) && inGroup()
         && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
         auto *key = static_cast<QKeyEvent *>(event);
         if (key->matches(QKeySequence::Back) || key->key() == Qt::Key_Escape) {
@@ -1434,9 +1814,9 @@ bool ClassicNavigation::overview()
     if (!modules->resolveChanges()) {
         return false;
     }
-    m_groupSlide->finish();
     const auto group = m_sections->groupPage();
     const auto previous = isIconView() && (m_hasPage || group.isValid()) ? m_slide->capture() : QPixmap();
+    m_pageTransition->finish();
     modules->closeModules();
     modules->hide();
     m_page = QModelIndex();
@@ -1468,7 +1848,7 @@ void ClassicNavigation::choose(Layout layout)
         updateWidgets();
         return;
     }
-    m_groupSlide->finish();
+    m_pageTransition->finish();
     m_slide->finish();
     if (layout == Icons && !overview()) {
         updateWidgets();
@@ -1488,27 +1868,17 @@ void ClassicNavigation::choose(Layout layout)
     config.sync();
 }
 
-void ClassicNavigation::back()
-{
-    if (inGroup() && m_page.isValid()) {
-        openGroup(m_sections->groupPage());
-    } else {
-        overview();
-    }
-}
-
 void ClassicNavigation::openGroup(const QModelIndex &group)
 {
     auto *modules = m_controller->moduleView();
     if (!modules->resolveChanges()) {
         return;
     }
-    m_groupSlide->finish();
-    const bool forward = inOverview();
-    const auto previous = forward ? m_slide->capture() : QPixmap();
-    if (!forward) {
-        m_groupSlide->capture(m_iconHeader->rootObject()->property("slideDuration").toInt());
+    if (inOverview()) {
+        m_slide->start(m_slide->capture(), true);
     }
+    m_pageTransition->setForward(false);
+    pageLoading(group.data(Qt::DisplayRole).toString());
     QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
     m_sections->setGroup(group);
     modules->closeModules();
@@ -1534,11 +1904,13 @@ void ClassicNavigation::openGroup(const QModelIndex &group)
     m_hasPage = true;
     modules->showGroup(createGroupSettings(modules, m_sections->groupTitle(), pages, openChild));
     updateWidgets();
-    if (forward) {
-        m_grid->scrollToTop();
-        m_slide->start(previous, true);
-    } else {
-        m_groupSlide->start(m_grid->isRightToLeft());
+    m_pageTransition->start();
+}
+
+void ClassicNavigation::openGroupPage(int row)
+{
+    if (inGroup()) {
+        activate(m_grid->model()->index(row, 0));
     }
 }
 
@@ -1559,34 +1931,16 @@ void ClassicNavigation::activate(QModelIndex index)
     if (!index.isValid()) {
         return;
     }
-    const bool fromHome = inOverview();
-    const auto previous = fromHome ? m_slide->capture() : QPixmap();
-    if (fromHome) {
+    if (inOverview()) {
+        m_slide->start(m_slide->capture(), true);
         const auto group = m_sections->parentGroup(index);
         QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
         m_sections->setGroup(group);
     }
-    if (inGroup() && clicked.model() == m_grid->model()) {
-        // The grid already selected the clicked icon. Use the loaded page
-        // as the origin, including when a previous change was cancelled.
-        const auto old = activeIcon();
-        if (clicked != old) {
-            m_slide->finish();
-            const auto before = m_page;
-            m_groupSlide->capture(m_iconHeader->rootObject()->property("slideDuration").toInt());
-            const bool fromRight = (clicked.row() > old.row()) != m_grid->isRightToLeft();
-            loadPage(index);
-            if (m_page != before) {
-                m_groupSlide->start(fromRight);
-            } else {
-                m_groupSlide->finish();
-            }
-        }
-    } else {
+    const auto old = inGroup() ? activeIcon() : QModelIndex();
+    if (!inGroup() || clicked.model() != m_grid->model() || clicked != old) {
+        m_pageTransition->setForward(clicked.row() > old.row());
         loadPage(index);
-    }
-    if (fromHome && !inOverview()) {
-        m_slide->start(previous, true);
     }
     selectPage(); // Restore the selection if the user cancelled a page change.
 }
@@ -1605,10 +1959,26 @@ void ClassicNavigation::loadPage(QModelIndex index)
     m_controller->loadModule(index);
 }
 
+// SidebarMode calls this only after the user has resolved pending edits.
+void ClassicNavigation::pageLoading(const QString &name)
+{
+    if (isIconView()) {
+        if (!inOverview()) {
+            m_slide->finish();
+        }
+        m_pageTransition->capture(name, m_iconHeader->rootObject()->property("slideDuration").toInt(), inOverview());
+    }
+}
+
 void ClassicNavigation::pageOpened(QModelIndex index)
 {
     if (index.isValid() && m_categories->rowCount(index) > 0) {
         index = m_categories->index(0, 0, index);
+    }
+    // A module opened from the command line skips activate(). Restore its
+    // sibling icons so the direct preview behaves like a click in the grid.
+    if (inOverview() && !m_sections->groupPage().isValid()) {
+        m_sections->setGroup(m_sections->parentGroup(m_filter->mapFromSource(index)));
     }
     m_page = index;
     m_hasPage = true;
@@ -1616,6 +1986,9 @@ void ClassicNavigation::pageOpened(QModelIndex index)
         QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
     }
     updateWidgets();
+    if (isIconView()) {
+        m_pageTransition->start();
+    }
 }
 
 QModelIndex ClassicNavigation::activeIcon() const
@@ -1632,19 +2005,12 @@ QModelIndex ClassicNavigation::activeIcon() const
 
 void ClassicNavigation::selectPage()
 {
-    if (!m_page.isValid()) {
-        if (inGroup()) {
-            m_grid->clearSelection();
-        }
+    if (inGroup()) {
+        m_groupSidebar->selectPage(activeIcon().row());
         return;
     }
     const auto page = m_filter->mapFromSource(m_page);
-    if (inGroup()) {
-        if (const auto idx = activeIcon(); idx.isValid()) {
-            m_grid->setCurrentIndex(idx);
-            m_grid->scrollTo(idx, QAbstractItemView::EnsureVisible);
-        }
-    } else if (m_layout == Tree && page.isValid()) {
+    if (m_layout == Tree && page.isValid()) {
         m_tree->expand(page.parent());
         m_tree->setCurrentIndex(page);
     }
@@ -1701,28 +2067,13 @@ void ClassicNavigation::firstIcon(bool open)
 void ClassicNavigation::sizeGrid()
 {
     const int em = m_grid->fontMetrics().height();
-    auto *host = m_iconHeader->parentWidget();
-    const int spacing = m_grid->categorySpacing();
     const auto *drawer = m_grid->categoryDrawer();
-    const int available = host->width() - 2 * spacing - drawer->leftMargin() - drawer->rightMargin()
+    const int available = m_iconHeader->parentWidget()->width() - 2 * m_grid->categorySpacing()
+        - drawer->leftMargin() - drawer->rightMargin()
         - m_grid->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_grid);
     const int minimum = qMax(96, qRound(em * 5.5));
     const int cell = qBound(minimum, available / IconSections::MaxColumns, qMax(minimum, 8 * em));
-    const int height = 46 + em * 3;
-    m_sections->setGridMetrics(QSize(cell, height), qMax(cell, available));
-
-    if (inGroup()) {
-        const int columns = qMax(1, available / cell);
-        const int rows = (m_sections->rowCount() + columns - 1) / columns;
-        QStyleOption option;
-        option.initFrom(m_grid);
-        const int heading = drawer->categoryHeight(m_grid->model()->index(0, 0), option) + 2 * spacing;
-        const int maxRows = qMax(1, (host->height() / 3 - heading) / height);
-        m_grid->setFixedHeight(heading + height * qMin(rows, maxRows));
-    } else {
-        m_grid->setMinimumHeight(0);
-        m_grid->setMaximumHeight(QWIDGETSIZE_MAX);
-    }
+    m_sections->setGridMetrics(QSize(cell, 46 + em * 3), qMax(cell, available));
 }
 
 void ClassicNavigation::layoutHeader()
@@ -1730,11 +2081,12 @@ void ClassicNavigation::layoutHeader()
     auto header = m_iconHeader->rootObject();
     auto host = m_iconHeader->parentWidget();
     const int height = qRound(m_controller->headerHeight());
-    header->setProperty("groupTitle", inGroup() && m_page.isValid() ? m_sections->groupTitle() : QString());
+    header->setProperty("panelWindowWidth", inGroup() ? host->width() : 0);
     const int column = header->property("columnWidth").toInt();
+    m_groupSidebar->setFixedWidth(column);
     sizeGrid();
     const int width = inOverview() ? host->width() : column;
-    const int inset = isIconView() && m_hasPage ? column : 0;
+    const int inset = isIconView() && m_hasPage && !inGroup() ? column : 0;
     m_slide->setContentsMargins(0, inOverview() ? height : 0, 0, 0);
     m_controller->moduleView()->setHeaderInset(inset);
     header->setProperty("overview", inOverview());
@@ -1752,18 +2104,10 @@ void ClassicNavigation::updateWidgets()
     m_sidebar->setVisible(m_layout == Sidebar);
     m_iconHeader->setVisible(isIconView());
     m_slide->showBody(!inOverview() || m_sections->rowCount() == 0);
-    // Keep the grid mounted while changing pages. ModuleView owns the
-    // action buttons and updates them for the current page.
-    auto *modules = m_controller->moduleView();
-    if (inGroup() && m_grid->parentWidget() != modules) {
-        modules->insertPageGrid(m_grid);
-    } else if (!inGroup() && m_grid->parentWidget() == modules) {
-        m_slide->addGrid(m_grid);
-    }
-    m_grid->setVisible((inOverview() || inGroup()) && m_sections->rowCount() > 0);
+    m_groupSidebar->showGroup(inGroup(), m_sections->groupTitle());
+    m_grid->setVisible(inOverview() && m_sections->rowCount() > 0);
     m_empty->setVisible(inOverview() && m_sections->rowCount() == 0);
     m_tree->setVisible(m_layout == Tree);
-    m_grid->setAccessibleName(m_sections->groupTitle().isEmpty() ? i18n("All Settings") : m_sections->groupTitle());
     QObject *stack = nullptr;
     if (isIconView() && !inOverview()) {
         for (auto *view : m_controller->moduleView()->findChildren<QQuickWidget *>()) {
@@ -1789,6 +2133,8 @@ void ClassicNavigation::giveFocus()
         m_sidebar->setFocus();
     } else if (inOverview()) {
         m_grid->setFocus();
+    } else if (inGroup()) {
+        m_groupSidebar->setFocus();
     } else if (!m_tree->isHidden()) {
         m_tree->setFocus();
     } else {

@@ -42,22 +42,34 @@ System Settings. Starting it does not install files or change the desktop theme.
 | `./preview --build-only` | Prepare the local build without launching it |
 
 Use the menu beside Search in Icon View or Sidebar View to switch layouts.
-On an open Icon View page, the menu stays beside **Overview** and the
+On an open Icon View page, the menu stays beside **All Settings** and the
 module title shares the same row. Classic Tree View keeps **Configure**.
 The preview remembers the choice in `[Main] ActiveView` in
 `$XDG_CONFIG_HOME/systemsettings-classic-layoutsrc`, normally under `~/.config`.
 
 - Icon View shows up to seven icons per section on the landing page.
-  Every group opens its own compact overview above the icon grid. For
+  Every group opens its own compact overview beside a list of settings. For
   example, **Text & Fonts** lets you change general, fixed-width and menu
   fonts. **Default Applications** lets you choose a browser, email client,
   file manager and PDF reader. Tasks that need a full editor open the
   corresponding page. Available controls depend on installed modules and
   hardware.
-  Select a different icon to slide the settings in from that direction.
-  The grid stays in place with the active page's action buttons below.
-  The back arrow returns to the group overview. **Overview** or **Alt+Home**
-  returns to **All Settings**.
+  The list uses Sidebar View's rows under Icon View's small group title.
+  Select a row to open its page. Select the group title to return to its
+  common settings. The title stays visible when the list scrolls.
+  The previous page slides away to reveal an empty pane while the next
+  setting loads. When the slide ends, the pane shows the controls if they
+  are ready, or Kirigami’s loading message if they need more time.
+  Only loads of a second or more crossfade from the message to the controls.
+  Styles with no visible progress track use a spinner.
+  The same timing applies when opening a page from the grid or search.
+  The [optional Backups module](BUILD.md#optional-backups-module)
+  checks for bup and rsync in parallel.
+  It only scans a plan’s folders while **Sources** is open. Returning to
+  **All Settings** does not wait for a disk or network read to finish.
+  The action bar spans the full window width below the list and the page.
+  The **All Settings** back button and **Alt+Home** return directly to the
+  landing page from any group or individual setting.
 - With up to 12 matching pages, smaller icons slide out from their parent.
   Neighboring icons move aside to keep the matches on one row. Unrelated
   icons fade and give up space as needed. If a row fills up, the parent

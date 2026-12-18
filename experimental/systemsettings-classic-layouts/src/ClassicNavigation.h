@@ -19,8 +19,9 @@ class QTreeView;
 class QVBoxLayout;
 class SidebarMode;
 class IconPageSlide;
-class GroupPageSlide;
+class SettingsPageTransition;
 class IconSections;
+class GroupSidebar;
 
 // The three layouts share the same ModuleView, menu and unsaved changes handling.
 class ClassicNavigation : public QObject
@@ -34,12 +35,13 @@ public:
                       MenuProxyModel *categories,
                       const QModelIndex &home);
     void addViewActions(QMenu *menu) const;
+    void pageLoading(const QString &name);
     void pageOpened(QModelIndex index);
     void giveFocus();
     bool inOverview() const;
     bool isIconView() const { return m_layout == Icons; }
     Q_INVOKABLE bool overview();
-    Q_INVOKABLE void back();
+    Q_INVOKABLE void openGroupPage(int row);
     Q_INVOKABLE void filterIcons(const QString &text);
     Q_INVOKABLE void firstIcon(bool open);
 
@@ -73,11 +75,12 @@ private:
     QActionGroup *m_layouts;
     QQuickWidget *m_iconHeader;
     IconPageSlide *const m_slide;
-    GroupPageSlide *const m_groupSlide;
+    SettingsPageTransition *const m_pageTransition;
     QLineEdit *m_search;
     QSortFilterProxyModel *m_filter;
     IconSections *m_sections;
     KCategorizedView *m_grid;
+    GroupSidebar *m_groupSidebar;
     QTreeView *m_tree;
     QLabel *m_empty;
 };
