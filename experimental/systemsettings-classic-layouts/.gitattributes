@@ -1,0 +1,2 @@
+dist/oxygen-systemsettings-prototype-*.tar.gz filter=lfs diff=lfs merge=lfs -text
+dist/oxygen-systemsettings-prototype-*.tar.zst filter=lfs diff=lfs merge=lfs -text

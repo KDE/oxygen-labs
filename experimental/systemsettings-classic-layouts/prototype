@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Build a snapshot of the optional Oxygen System Settings application."""
+import argparse
+import csv
+import hashlib
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+APP = "oxygen-systemsettings-prototype"
+DESKTOP = APP + ".desktop"
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / ".preview"
+BUILD = CACHE / "prototype"
+LOCAL = Path.home() / ".local"
+INSTALL = LOCAL / "lib" / APP
+COMMAND = LOCAL / "bin" / APP
+MENU = Path(os.environ.get("XDG_DATA_HOME") or LOCAL / "share") / "applications" / DESKTOP
+VERSION = "6.8.2"
+
+
+def run(*args):
+    subprocess.run(args, check=True, cwd=ROOT)
+
+
+def assemble(folder):
+    run(ROOT / "preview", "--build-prototype")
+    shutil.copy2(BUILD / "build/bin/systemsettings", folder / APP)
+    shutil.copy2(ROOT / DESKTOP, folder / DESKTOP)
+    shutil.copy2(ROOT / "prototype", folder / "prototype")
+    shutil.copytree(BUILD / "source/LICENSES", folder / "LICENSES")
+    local = ROOT / "kcm-sources"
+    if (CACHE / "use-local-kcms").exists() and os.access(local / "preview", os.X_OK):
+        run(local / "preview", "--export-rcc", folder / "layouts.rcc")
+        # Each enabled plugin is a link into a disposable build directory.
+        # Store real files and use the desktop's installed runtime libraries.
+        plugins = CACHE / "kcm-local/plugins"
+        with (local / "modules.tsv").open() as stream:
+            for row in csv.DictReader(stream, delimiter="\t"):
+                rel = Path(row["plugin"])
+                if rel.is_absolute() or ".." in rel.parts or rel.suffix != ".so":
+                    continue
+                src = plugins / rel
+                if not src.is_file():
+                    continue
+                target = folder / "plugins" / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, target)
+                if subprocess.check_output(["patchelf", "--print-rpath", target]).strip():
+                    # Clear the string itself before deleting the dynamic tag.
+                    # Removing only the tag leaves the builder's path in .dynstr.
+                    run("patchelf", "--set-rpath", "", target)
+                    run("patchelf", "--remove-rpath", target)
+                print("Bundled", row["module"])
+    (folder / "README.txt").write_text(
+        f"System Settings (Oxygen Prototype) for KDE Plasma {VERSION}\n\n"
+        f"Run ./{APP} or use ./prototype install to add it to your KDE menu.\n"
+        "Use ./prototype uninstall to remove it. Your preferences are preserved.\n"
+        "This is an experimental interface to real KDE settings. Some actions\n"
+        "take effect immediately. The standard System Settings stays installed.\n"
+        "Requires compatible Plasma, Qt, KDE Frameworks and the desktop's KCMs.\n"
+        "Based on KDE System Settings and Oxygen Labs. See LICENSES for terms.\n"
+        "Source and build instructions for this prototype are available at\n"
+        "https://invent.kde.org/libraries/oxygen-labs/-/tree/oxygen-labs/experimental/systemsettings-classic-layouts\n"
+    )
+
+
+def refresh_menu():
+    if shutil.which("kbuildsycoca6"):
+        subprocess.run(["kbuildsycoca6", "--noincremental"], check=False)
+
+
+def check_paths():
+    if INSTALL.is_symlink() or (INSTALL.exists() and not (INSTALL / DESKTOP).is_file()):
+        raise SystemExit(f"Unrecognized installation at {INSTALL}")
+    if COMMAND.is_symlink():
+        if COMMAND.readlink() != INSTALL / APP:
+            raise SystemExit(f"Unrelated link at {COMMAND}")
+    elif COMMAND.exists():
+        raise SystemExit(f"Unrelated command at {COMMAND}")
+    if MENU.is_symlink() or (MENU.exists() and f"StartupWMClass={APP}\n" not in MENU.read_text()):
+        raise SystemExit(f"Unrelated launcher at {MENU}")
+
+
+def install(folder):
+    check_paths()
+    for path in (INSTALL, COMMAND, MENU):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    # Prepare the complete replacement before switching the installed copy.
+    with tempfile.TemporaryDirectory(dir=INSTALL.parent) as tmp:
+        staged = Path(tmp) / "new"
+        previous = Path(tmp) / "previous"
+        shutil.copytree(folder, staged)
+        if INSTALL.exists():
+            INSTALL.rename(previous)
+        try:
+            staged.rename(INSTALL)
+        except OSError:
+            if previous.exists():
+                previous.rename(INSTALL)
+            raise
+    if not COMMAND.is_symlink():
+        COMMAND.symlink_to(INSTALL / APP)
+    path = str(COMMAND).replace("%", "%%")
+    for special in ('\\', '"', '$', chr(96)):
+        path = path.replace(special, '\\' + special)
+    entry = (INSTALL / DESKTOP).read_text().replace(f"Exec={APP}\n", f'Exec="{path}"\n')
+    MENU.write_text(entry)
+    refresh_menu()
+    print("Installed", MENU)
+
+
+def uninstall():
+    check_paths()
+    MENU.unlink(missing_ok=True)
+    COMMAND.unlink(missing_ok=True)
+    if INSTALL.exists():
+        shutil.rmtree(INSTALL)
+    refresh_menu()
+    print("Removed the prototype. Your settings were preserved.")
+
+
+def package(folder):
+    dist = ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    name = f"{APP}-{VERSION}-linux-{platform.machine()}"
+    archive = dist / (name + ".tar.gz")
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(folder, arcname=name)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (dist / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n")
+    print(archive)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["install", "uninstall", "package", "run"], nargs="?", default="run")
+    parser.add_argument("module", nargs="?")
+    args = parser.parse_args()
+    if args.module and args.action != "run":
+        parser.error("Pass a KCM ID only after run")
+    if args.action == "uninstall":
+        uninstall()
+        return
+    if (ROOT / APP).is_file():
+        folder = ROOT
+    else:
+        BUILD.mkdir(parents=True, exist_ok=True)
+        folder = BUILD / "app"
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            snapshot = Path(tmp) / "app"
+            snapshot.mkdir()
+            assemble(snapshot)
+            if folder.exists():
+                folder.rename(Path(tmp) / "previous")
+            snapshot.rename(folder)
+    if args.action == "install":
+        install(folder)
+    elif args.action == "package":
+        if folder == ROOT:
+            parser.error("Run package from the Oxygen Labs source directory")
+        package(folder)
+    else:
+        executable = folder / APP
+        os.execv(executable, [str(executable)] + ([args.module] if args.module else []))
+
+
+if __name__ == "__main__":
+    main()

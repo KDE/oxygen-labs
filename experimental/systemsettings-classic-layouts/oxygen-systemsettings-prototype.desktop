@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings (Oxygen Prototype)
+GenericName=System Settings
+Comment=Explore Icon, Classic Tree and Sidebar layouts for KDE System Settings
+Icon=preferences-system
+Exec=oxygen-systemsettings-prototype
+StartupWMClass=oxygen-systemsettings-prototype
+StartupNotify=true
+SingleMainWindow=true
+Categories=Qt;KDE;Settings;
+Keywords=Oxygen;Classic;Prototype;Plasma;KCM;

@@ -25,6 +25,7 @@
 #include <QApplication>
 #include <QBoxLayout>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QLabel>
@@ -33,6 +34,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
@@ -1011,7 +1013,7 @@ public:
 
 KConfigGroup layoutConfig()
 {
-    return KSharedConfig::openConfig(u"systemsettings-classic-layoutsrc"_s)->group(u"Main"_s);
+    return KSharedConfig::openConfig(QCoreApplication::applicationName() + u"rc"_s)->group(u"Main"_s);
 }
 
 QMenu *menuButton(QToolBar *bar, const QString &icon, const QString &label)
@@ -1758,6 +1760,11 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     addLayout(Icons, u"systemsettings_icon_mode"_s, i18n("Icon View"));
     addLayout(Tree, u"systemsettings_classic_mode"_s, i18n("Classic Tree View"));
     addLayout(Sidebar, u"systemsettings_sidebar_mode"_s, i18n("Sidebar View"));
+    // Expose the layout choice only to the local form templates. It is
+    // already checked when the first KCM is created, including direct opens.
+    if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
+        sidebar->engine()->rootContext()->setContextProperty(u"oxygenIconView"_s, m_layouts->actions().at(Icons));
+    }
     addViewActions(configure);
     configure->addAction(controller->action(u"highlight_changes"_s));
     configure->addAction(controller->action(u"show_irrelevant_modules"_s));

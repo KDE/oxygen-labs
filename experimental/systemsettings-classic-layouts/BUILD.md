@@ -4,7 +4,42 @@ The preview runs alongside KDE System Settings. It uses the installed Plasma
 settings modules and category files. Build as your normal user. No install step
 is needed. **Applying changes in the preview affects your desktop.**
 
-## Build and run
+## Rebuild the Oxygen prototype
+
+For a ready-to-run copy, see [Install the optional app](README.md#install-the-optional-app).
+A Git checkout includes the editable layouts and the KCM Stack. The
+[full snapshot](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst)
+adds the complete KDE sources for native plugin builds, the original
+source archives and the pinned System Settings checkout. Place its
+[checksum](dist/oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256)
+beside it. From `dist/` or your download directory, verify and extract it
+into a fresh directory.
+
+```bash
+sha256sum -c oxygen-systemsettings-prototype-6.8.2-source.tar.zst.sha256
+tar --zstd -xf oxygen-systemsettings-prototype-6.8.2-source.tar.zst
+cd oxygen-systemsettings-prototype-6.8.2-source
+```
+
+To reproduce the two private plugins, install the development dependencies
+for Kup and Plasma Workspace, plus Python 3 and `patchelf`. The two module
+builds below are optional. Skipping one uses the corresponding system
+plugin. Neither command installs a plugin into Plasma.
+
+```bash
+./kcm-sources/build-module kcm_kup
+./kcm-sources/build-module kcm_wallpaper
+./prototype run
+```
+
+The prototype uses `.preview/prototype/` for its build and applies
+[its application patch](prototype.patch) after the layout patches.
+The source snapshot includes `.preview/use-local-kcms` to enable the form
+workspace. Keep the hidden `.preview/` directory when moving the sources.
+Run `./prototype install` for a per-user installation or `./prototype package`
+for a binary archive. Both commands assemble the current forms and plugins.
+
+## Build and run the development preview
 
 From the Oxygen Labs repository root, enter the project directory.
 
@@ -38,6 +73,13 @@ Running `./preview` alone also builds before launching. The executable is
 `.preview/build/bin/systemsettings`. The build uses CMake, Ninja, Release
 mode and four parallel jobs by default. To use fewer jobs, run
 `CMAKE_BUILD_PARALLEL_LEVEL=2 ./preview --build-only`.
+
+The separate KCM Stack experiment builds with `./preview --stack --build-only`
+from `src/stack/` into `.preview/stack/`. It uses the installed Qt and KF6
+libraries and skips the System Settings checkout and patches. Run
+`./preview --stack --help` for capture options. Export uses a separate
+process for each KCM and marks any unavailable module in place. A partial
+capture returns status 1. A file or argument error returns status 2.
 
 ## Dependencies
 

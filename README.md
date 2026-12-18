@@ -59,12 +59,12 @@ preview for switches and switch delegates.
 KMessageWidget notifications a shared Oxygen frame. The component includes
 an interactive preview and the SVG design reference.
 
-[Classic System Settings](experimental/systemsettings-classic-layouts/) is an
-**experiment** to bring back KDE's old System Settings layouts on Plasma 6.
-Try the grouped icon view or the classic category tree with Oxygen, then
-switch to the current sidebar to compare them. The
-[preview](experimental/systemsettings-classic-layouts/BUILD.md) runs alongside
-the installed application and uses your real settings modules.
+[System Settings (Oxygen Prototype)](experimental/systemsettings-classic-layouts/)
+is an optional Plasma 6 app with grouped icons, a classic category tree
+and a sidebar. [Install it for your account](experimental/systemsettings-classic-layouts/#install-the-optional-app)
+or [compare the layouts](experimental/systemsettings-classic-layouts/#explore-the-layouts).
+It runs alongside KDE System Settings. Both applications change the same
+desktop settings.
 
 ## Building the umbrella project
 

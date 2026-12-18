@@ -21,6 +21,7 @@
 #include <QComboBox>
 #include <QDate>
 #include <QDir>
+#include <QFile>
 #include <QFontDialog>
 #include <QFormLayout>
 #include <QPushButton>
@@ -58,9 +59,17 @@ public:
         auto *layout = new QVBoxLayout(widget());
         auto *body = new QWidget(widget());
         auto *form = new QFormLayout(body);
+        m_form = form;
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
+            // The toolbar names the group. Use the same form adapter as the
+            // native settings pages to align labels and controls.
+            layout->addWidget(body);
+            layout->addStretch();
+            return;
+        }
         form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
         form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
-        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         const int em = widget()->fontMetrics().height();
         form->setRowWrapPolicy(QFormLayout::WrapLongRows);
         body->setMaximumWidth(27 * em);
@@ -71,6 +80,7 @@ public:
         font.setBold(true);
         title->setFont(font);
         form->addRow(title);
+        m_titleRows = form->rowCount();
         layout->addStretch(1);
         auto *row = new QHBoxLayout;
         row->addStretch(1);
@@ -78,12 +88,11 @@ public:
         row->addStretch(1);
         layout->addLayout(row);
         layout->addStretch(2);
-        m_form = form;
     }
 
     void complete()
     {
-        if (m_form->rowCount() == 1) {
+        if (m_form->rowCount() == m_titleRows) {
             for (const auto &page : std::as_const(m_pages)) {
                 action(page, QString(), page.name());
             }
@@ -363,6 +372,7 @@ private:
 #endif
     QList<Field> m_fields;
     QFormLayout *m_form;
+    int m_titleRows = 0;
     KAbstractConfigModule *m_backend = nullptr;
 
     void action(const KPluginMetaData &data, const QString &label, const QString &text)

@@ -1,2 +1,9 @@
 .preview/
 dist/
+
+# Only the editable module and shared layout files are tracked here.
+# The complete upstream package trees live in the source snapshot.
+/kcm-sources/src/
+/kcm-sources/shared/
+/kcm-sources/baseline/archives/
+/kcm-sources/baseline/files.sha256

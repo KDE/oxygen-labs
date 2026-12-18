@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Run the local QML snapshot and any explicitly rebuilt KCMs in KCM Stack or the classic preview."""
+import csv
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parent
+cache = root.parent / ".preview" / "kcm-local"
+cache.mkdir(parents=True, exist_ok=True)
+env = os.environ.copy()
+args = sys.argv[1:]
+if args[:1] == ["--classic"]:
+    # The outer launcher has already built the classic executable.
+    command = [root.parent / ".preview" / "build" / "bin" / "systemsettings"]
+    args = args[1:]
+else:
+    command = [root.parent / "preview", "--stack"]
+plugins = cache / "plugins"
+if plugins.is_dir():
+    env["QT_PLUGIN_PATH"] = os.pathsep.join(filter(None, (str(plugins), env.get("QT_PLUGIN_PATH"))))
+
+# Use the original qrc paths so imports, subpages and assets keep working.
+tree = ET.Element("RCC")
+section = ET.SubElement(tree, "qresource", prefix="/")
+with (root / "modules.tsv").open() as stream:
+    for row in csv.DictReader(stream, delimiter="\t"):
+        if row["component"] == "Qt Widgets":
+            continue
+        folder = root / row["directory"] / "ui"
+        if not (folder / "main.qml").is_file():
+            raise SystemExit(f"Missing layout in {folder}")
+        for path in sorted(folder.rglob("*")):
+            if path.is_file() and path.suffix in {".qml", ".js", ".mjs", ".svg", ".png", ".jpg", ".webp", ".json"}:
+                alias = f'kcm/{row["module"]}/{path.relative_to(folder)}'
+                ET.SubElement(section, "file", alias=alias).text = str(path)
+
+for path in sorted((root / "templates").iterdir()):
+    if path.suffix in {".qml", ".txt"}:
+        ET.SubElement(section, "file", alias="oxygen/forms/" + path.name).text = str(path)
+
+# Compiled framework QML can hide changes to shared templates.
+with (root / "baseline/shared-layouts.tsv").open() as stream:
+    for alias, file, original in csv.reader(stream, delimiter="\t"):
+        path = root / file
+        if hashlib.sha256(path.read_bytes()).hexdigest() != original:
+            env["QML_DISABLE_DISK_CACHE"] = "1"
+            print(f"Using edited shared layout {file}", file=sys.stderr)
+        ET.SubElement(section, "file", alias=alias).text = str(path)
+
+# Each running window and its export workers keep the same resource snapshot.
+with tempfile.TemporaryDirectory(dir=cache) as tmp:
+    source, bundle = Path(tmp) / "layouts.qrc", Path(tmp) / "layouts.rcc"
+    ET.ElementTree(tree).write(source, encoding="utf-8")
+    subprocess.run(["/usr/lib/qt6/rcc", "--binary", str(source), "-o", str(bundle)], check=True)
+    if len(args) == 2 and args[0] == "--export-rcc":
+        Path(args[1]).write_bytes(bundle.read_bytes())
+        sys.exit(0)
+    env["OXYGEN_KCM_STACK_RCC"] = str(bundle)
+    result = subprocess.run([*command, *args], env=env)
+    sys.exit(result.returncode)

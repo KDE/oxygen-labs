@@ -1,0 +1,119 @@
+module	group	title	component	package	directory	entry	plugin
+kcm_updates	Compact forms	Software Update	SimpleKCM	discover	src/discover/kcm	src/discover/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_updates.so
+kcm_krunnersettings	Compact forms	KRunner Settings	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/runners/krunner	src/plasma-desktop/kcms/runners/krunner/ui/main.qml	plasma/kcms/desktop/kcm_krunnersettings.so
+kcm_screenlocker	Compact forms	Screen Locking	SimpleKCM	kscreenlocker	src/kscreenlocker/kcm	src/kscreenlocker/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_screenlocker.so
+kcm_touchscreen	Compact forms	Touchscreen	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/touchscreen	src/plasma-desktop/kcms/touchscreen/ui/main.qml	plasma/kcms/systemsettings/kcm_touchscreen.so
+kcm_smserver	Compact forms	Desktop Session	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/ksmserver	src/plasma-desktop/kcms/ksmserver/ui/main.qml	plasma/kcms/systemsettings/kcm_smserver.so
+kcm_netpref	Compact forms	Connection Preferences	Qt Widgets	kio-extras	src/kio-extras/kcms/netpref	src/kio-extras/kcms/netpref/netpref.cpp	plasma/kcms/systemsettings_qwidgets/kcm_netpref.so
+kcm_qtquicksettings	Compact forms	Plasma Renderer	Qt Widgets	plasma-desktop	src/plasma-desktop/kcms/qtquicksettings	src/plasma-desktop/kcms/qtquicksettings/kcmqtquicksettingswidget.ui	plasma/kcms/systemsettings_qwidgets/kcm_qtquicksettings.so
+kcm_proxy	Compact forms	Proxy	Qt Widgets	kio-extras	src/kio-extras/kcms/proxy	src/kio-extras/kcms/proxy/kproxydlg.ui	plasma/kcms/systemsettings_qwidgets/kcm_proxy.so
+kcm_mouse	Sectioned forms	Mouse	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/mouse	src/plasma-desktop/kcms/mouse/ui/main.qml	plasma/kcms/systemsettings/kcm_mouse.so
+kcm_touchpad	Sectioned forms	Touchpad	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/touchpad	src/plasma-desktop/kcms/touchpad/ui/main.qml	plasma/kcms/systemsettings/kcm_touchpad.so
+kcm_workspace	Sectioned forms	General Behavior	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/workspaceoptions	src/plasma-desktop/kcms/workspaceoptions/ui/main.qml	plasma/kcms/systemsettings/kcm_workspace.so
+kcm_notifications	Sectioned forms	Notifications	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/notifications	src/plasma-workspace/kcms/notifications/ui/main.qml	plasma/kcms/systemsettings/kcm_notifications.so
+kcm_animations	Sectioned forms	Animations	SimpleKCM	kwin	src/kwin/src/kcms/animations	src/kwin/src/kcms/animations/ui/main.qml	plasma/kcms/systemsettings/kcm_animations.so
+kcm_animations_x11	Sectioned forms	Animations (X11)	SimpleKCM	kwin-x11	src/kwin-x11/src/kcms/animations	src/kwin-x11/src/kcms/animations/ui/main.qml	plasma/kcms/systemsettings/kcm_animations_x11.so
+kcm_kwinxwayland	Sectioned forms	Legacy X11 App Support	SimpleKCM	kwin	src/kwin/src/kcms/xwayland	src/kwin/src/kcms/xwayland/ui/main.qml	plasma/kcms/systemsettings/kcm_kwinxwayland.so
+kcm_feedback	Sectioned forms	User Feedback	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/feedback	src/plasma-workspace/kcms/feedback/ui/main.qml	plasma/kcms/systemsettings/kcm_feedback.so
+kcm_kwallet5	Sectioned forms	KDE Wallet	Qt Widgets	kwalletmanager	src/kwalletmanager/src/konfigurator	src/kwalletmanager/src/konfigurator/walletconfigwidget.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwallet5.so
+kcm_desktoppaths	Repeated fields	Locations	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/desktoppaths	src/plasma-desktop/kcms/desktoppaths/ui/main.qml	plasma/kcms/systemsettings/kcm_desktoppaths.so
+kcm_fonts	Repeated fields	Fonts	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/fonts	src/plasma-workspace/kcms/fonts/ui/main.qml	plasma/kcms/systemsettings/kcm_fonts.so
+kcm_componentchooser	Repeated fields	Default Applications	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/componentchooser	src/plasma-workspace/kcms/componentchooser/ui/main.qml	plasma/kcms/systemsettings/kcm_componentchooser.so
+kcm_kwinoptions	Tabbed forms	Window Behavior	SimpleKCM	kwin	src/kwin/src/kcms/options	src/kwin/src/kcms/options/ui/main.qml	plasma/kcms/systemsettings/kcm_kwinoptions.so
+kcm_kwinoptions_x11	Tabbed forms	Window Behavior (X11)	Qt Widgets	kwin-x11	src/kwin-x11/src/kcms/options	src/kwin-x11/src/kcms/options/focus.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwinoptions_x11.so
+kcm_powerdevilprofilesconfig	Tabbed forms	Power Management	AbstractKCM	powerdevil	src/powerdevil/kcm	src/powerdevil/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_powerdevilprofilesconfig.so
+kcm_kwintabbox	Tabbed forms	Task Switcher	Qt Widgets	kwin	src/kwin/src/kcms/tabbox	src/kwin/src/kcms/tabbox/main.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwintabbox.so
+kcm_kwintabbox_x11	Tabbed forms	Task Switcher (X11)	Qt Widgets	kwin-x11	src/kwin-x11/src/kcms/tabbox	src/kwin-x11/src/kcms/tabbox/main.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwintabbox_x11.so
+kcm_audiocd	Tabbed forms	Audio CDs	Qt Widgets	audiocd-kio	src/audiocd-kio/kcmaudiocd	src/audiocd-kio/kcmaudiocd/audiocdconfig.ui	plasma/kcms/systemsettings_qwidgets/kcm_audiocd.so
+kcm_cddb	Tabbed forms	CDDB Retrieval	Qt Widgets	libkcddb	src/libkcddb/kcmcddb	src/libkcddb/kcmcddb/cddbconfigwidget.ui	plasma/kcms/systemsettings_qwidgets/kcm_cddb.so
+kcm_clock	Tabbed forms	Date & Time	Qt Widgets + QML	plasma-desktop	src/plasma-desktop/kcms/dateandtime	src/plasma-desktop/kcms/dateandtime/dateandtime.ui	plasma/kcms/systemsettings_qwidgets/kcm_clock.so
+kcm_kwintouchscreen	Visual controls	Touchscreen Gestures	Qt Widgets	kwin	src/kwin/src/kcms/screenedges	src/kwin/src/kcms/screenedges/touch.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwintouchscreen.so
+kcm_kwintouchscreen_x11	Visual controls	Touchscreen Gestures (X11)	Qt Widgets	kwin-x11	src/kwin-x11/src/kcms/screenedges	src/kwin-x11/src/kcms/screenedges/touch.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwintouchscreen_x11.so
+kcm_kwinscreenedges	Visual controls	Screen Edges	Qt Widgets	kwin	src/kwin/src/kcms/screenedges	src/kwin/src/kcms/screenedges/main.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwinscreenedges.so
+kcm_kwinscreenedges_x11	Visual controls	Screen Edges (X11)	Qt Widgets	kwin-x11	src/kwin-x11/src/kcms/screenedges	src/kwin-x11/src/kcms/screenedges/main.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwinscreenedges_x11.so
+kcm_kscreen	Visual controls	Display Configuration	AbstractKCM	kscreen	src/kscreen/kcm	src/kscreen/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_kscreen.so
+kcm_kgamma	Visual controls	Gamma	Qt Widgets	kgamma	src/kgamma/kcmkgamma	src/kgamma/kcmkgamma/kgamma.cpp	plasma/kcms/systemsettings_qwidgets/kcm_kgamma.so
+kcm_nightlight	Visual controls	Night Light	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/nightlight	src/plasma-workspace/kcms/nightlight/ui/main.qml	plasma/kcms/systemsettings/kcm_nightlight.so
+kcm_nighttime	Visual controls	Day-Night Cycle	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/nighttime	src/plasma-workspace/kcms/nighttime/ui/main.qml	plasma/kcms/systemsettings/kcm_nighttime.so
+kcm_landingpage	Visual controls	Quick Settings	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/landingpage	src/plasma-desktop/kcms/landingpage/ui/main.qml	plasma/kcms/systemsettings/kcm_landingpage.so
+kcm_keyboard	Forms with lists	Keyboard	ScrollViewKCM	plasma-desktop	src/plasma-desktop/kcms/keyboard	src/plasma-desktop/kcms/keyboard/ui/main.qml	plasma/kcms/systemsettings/kcm_keyboard.so
+kcm_push_notifications	Forms with lists	Push Services	ScrollViewKCM	kunifiedpush	src/kunifiedpush/src/kcm	src/kunifiedpush/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_push_notifications.so
+kcm_kwin_virtualdesktops	Forms with lists	Virtual Desktops	ScrollViewKCM	kwin	src/kwin/src/kcms/desktop	src/kwin/src/kcms/desktop/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_virtualdesktops.so
+kcm_kwin_virtualdesktops_x11	Forms with lists	Virtual Desktops (X11)	ScrollViewKCM	kwin-x11	src/kwin-x11/src/kcms/desktop	src/kwin-x11/src/kcms/desktop/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_virtualdesktops_x11.so
+kcm_baloofile	Forms with lists	File Search	ScrollViewKCM	plasma-desktop	src/plasma-desktop/kcms/baloo	src/plasma-desktop/kcms/baloo/ui/main.qml	plasma/kcms/systemsettings/kcm_baloofile.so
+kcm_recentFiles	Forms with lists	Recent Files	Qt Widgets	plasma-desktop	src/plasma-desktop/kcms/recentFiles	src/plasma-desktop/kcms/recentFiles/kcm_recentFiles.cpp	plasma/kcms/systemsettings_qwidgets/kcm_recentFiles.so
+kcm_spellchecking	Forms with lists	Spell Check	Qt Widgets	plasma-desktop	src/plasma-desktop/kcms/spellchecking	src/plasma-desktop/kcms/spellchecking/spellchecking.cpp	plasma/kcms/systemsettings_qwidgets/kcm_spellchecking.so
+kcm_kaccounts	Item lists	Online Accounts	ScrollViewKCM	kaccounts-integration	src/kaccounts-integration/src/kcm	src/kaccounts-integration/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_kaccounts.so
+kcm_activities	Item lists	Activities	ScrollViewKCM	plasma-desktop	src/plasma-desktop/kcms/activities	src/plasma-desktop/kcms/activities/ui/main.qml	plasma/kcms/systemsettings/kcm_activities.so
+kcm_bluetooth	Item lists	Bluetooth	ScrollViewKCM	bluedevil	src/bluedevil/src/kcm	src/bluedevil/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_bluetooth.so
+kcm_bolt	Item lists	Thunderbolt	ScrollViewKCM	plasma-thunderbolt	src/plasma-thunderbolt/src/kcm	src/plasma-thunderbolt/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_bolt.so
+kcm_printer_manager	Item lists	Printers	ScrollViewKCM	print-manager	src/print-manager/src/kcm	src/print-manager/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_printer_manager.so
+kcm_kamera	Item lists	Digital Camera	Qt Widgets	kamera	src/kamera/kcontrol	src/kamera/kcontrol/kamera.cpp	plasma/kcms/systemsettings_qwidgets/kcm_kamera.so
+kcm_kwinrules	Item lists	Window Rules	ScrollViewKCM	kwin	src/kwin/src/kcms/rules	src/kwin/src/kcms/rules/ui/main.qml	plasma/kcms/systemsettings/kcm_kwinrules.so
+kcm_kwinrules_x11	Item lists	Window Rules (X11)	ScrollViewKCM	kwin-x11	src/kwin-x11/src/kcms/rules	src/kwin-x11/src/kcms/rules/ui/main.qml	plasma/kcms/systemsettings/kcm_kwinrules_x11.so
+kcm_autostart	Item lists	Autostart	ScrollViewKCM	plasma-workspace	src/plasma-workspace/kcms/autostart	src/plasma-workspace/kcms/autostart/ui/main.qml	plasma/kcms/systemsettings/kcm_autostart.so
+kcm_kwin_scripts	Settings lists	KWin Scripts	ScrollViewKCM	kwin	src/kwin/src/kcms/scripts	src/kwin/src/kcms/scripts/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_scripts.so
+kcm_kwin_scripts_x11	Settings lists	KWin Scripts (X11)	ScrollViewKCM	kwin-x11	src/kwin-x11/src/kcms/scripts	src/kwin-x11/src/kcms/scripts/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_scripts_x11.so
+kcm_kwin_effects	Settings lists	Desktop Effects	ScrollViewKCM	kwin	src/kwin/src/kcms/effects	src/kwin/src/kcms/effects/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_effects.so
+kcm_kwin_effects_x11	Settings lists	Desktop Effects (X11)	ScrollViewKCM	kwin-x11	src/kwin-x11/src/kcms/effects	src/kwin-x11/src/kcms/effects/ui/main.qml	plasma/kcms/systemsettings/kcm_kwin_effects_x11.so
+kcm_plasmasearch	Settings lists	Plasma Search	ScrollViewKCM	plasma-desktop	src/plasma-desktop/kcms/runners/plasmasearch	src/plasma-desktop/kcms/runners/plasmasearch/ui/main.qml	plasma/kcms/systemsettings/kcm_plasmasearch.so
+kcm_kded	Settings lists	Background Services	ScrollViewKCM	plasma-desktop	src/plasma-desktop/kcms/kded	src/plasma-desktop/kcms/kded/ui/main.qml	plasma/kcms/systemsettings/kcm_kded.so
+kcm_pulseaudio	Settings lists	Sound	ScrollViewKCM	plasma-pa	src/plasma-pa/src/kcm	src/plasma-pa/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_pulseaudio.so
+kcm_regionandlang	Settings lists	Region & Language	ScrollViewKCM	plasma-workspace	src/plasma-workspace/kcms/region_language	src/plasma-workspace/kcms/region_language/ui/main.qml	plasma/kcms/systemsettings/kcm_regionandlang.so
+kcm_mobile_wired	Cards and rows	Wired Network	SimpleKCM	plasma-nm	src/plasma-nm/kcms/kcm_wired_mobile	src/plasma-nm/kcms/kcm_wired_mobile/ui/main.qml	plasma/kcms/systemsettings/kcm_mobile_wired.so
+kcm_mobile_wifi	Cards and rows	Wi-Fi	SimpleKCM	plasma-nm	src/plasma-nm/kcms/kcm_wifi_mobile	src/plasma-nm/kcms/kcm_wifi_mobile/ui/main.qml	plasma/kcms/systemsettings/kcm_mobile_wifi.so
+kcm_mobile_hotspot	Cards and rows	Hotspot	SimpleKCM	plasma-nm	src/plasma-nm/kcms/kcm_hotspot	src/plasma-nm/kcms/kcm_hotspot/ui/main.qml	plasma/kcms/systemsettings/kcm_mobile_hotspot.so
+kcm_mobile_power	Cards and rows	Energy	SimpleKCM	powerdevil	src/powerdevil/kcm_mobile	src/powerdevil/kcm_mobile/ui/main.qml	plasma/kcms/systemsettings/kcm_mobile_power.so
+kcm_kup	Cards and rows	Backups	Qt Widgets	kup	src/kup/kcm	src/kup/kcm/kupkcm.cpp	plasma/kcms/systemsettings_qwidgets/kcm_kup.so
+kcm_virtualkeyboard	Preview grids	Virtual Keyboard	GridViewKCM	kwin	src/kwin/src/kcms/virtualkeyboard	src/kwin/src/kcms/virtualkeyboard/ui/main.qml	plasma/kcms/systemsettings/kcm_virtualkeyboard.so
+kcm_icons	Preview grids	Icons	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/icons	src/plasma-workspace/kcms/icons/ui/main.qml	plasma/kcms/systemsettings/kcm_icons.so
+kcm_cursortheme	Preview grids	Pointers	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/cursortheme	src/plasma-workspace/kcms/cursortheme/ui/main.qml	plasma/kcms/systemsettings/kcm_cursortheme.so
+kcm_soundtheme	Preview grids	System Sounds	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/soundtheme	src/plasma-workspace/kcms/soundtheme/ui/main.qml	plasma/kcms/systemsettings/kcm_soundtheme.so
+kcm_desktoptheme	Preview grids	Plasma Style	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/desktoptheme	src/plasma-workspace/kcms/desktoptheme/ui/main.qml	plasma/kcms/systemsettings/kcm_desktoptheme.so
+kcm_lookandfeel	Preview grids	Global Theme	AbstractKCM	plasma-workspace	src/plasma-workspace/kcms/lookandfeel	src/plasma-workspace/kcms/lookandfeel/ui/main.qml	plasma/kcms/systemsettings/kcm_lookandfeel.so
+kcm_colors	Preview grids	Colors	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/colors	src/plasma-workspace/kcms/colors/ui/main.qml	plasma/kcms/systemsettings/kcm_colors.so
+kcm_style	Preview grids	Application Style	GridViewKCM	plasma-workspace	src/plasma-workspace/kcms/style	src/plasma-workspace/kcms/style/ui/main.qml	plasma/kcms/systemsettings/kcm_style.so
+kcm_kwindecoration	Preview grids	Window Decorations	AbstractKCM	kwin	src/kwin/src/kcms/decoration	src/kwin/src/kcms/decoration/ui/main.qml	plasma/kcms/systemsettings/kcm_kwindecoration.so
+kcm_kwindecoration_x11	Preview grids	Window Decorations (X11)	AbstractKCM	kwin-x11	src/kwin-x11/src/kcms/decoration	src/kwin-x11/src/kcms/decoration/ui/main.qml	plasma/kcms/systemsettings/kcm_kwindecoration_x11.so
+kcm_splashscreen	Preview grids	Splash Screen	GridViewKCM	plasma-desktop	src/plasma-desktop/kcms/ksplash	src/plasma-desktop/kcms/ksplash/ui/main.qml	plasma/kcms/systemsettings/kcm_splashscreen.so
+kcm_sddm	Preview grids	Login Screen (SDDM)	GridViewKCM	sddm-kcm	src/sddm-kcm/src	src/sddm-kcm/src/ui/main.qml	plasma/kcms/systemsettings/kcm_sddm.so
+kcm_plymouth	Preview grids	Boot Splash Screen	GridViewKCM	plymouth-kcm	src/plymouth-kcm/src	src/plymouth-kcm/src/ui/main.qml	plasma/kcms/systemsettings/kcm_plymouth.so
+kcm_wallpaper	Preview grids	Wallpaper	ScrollablePage	plasma-workspace	src/plasma-workspace/kcms/wallpaper	src/plasma-workspace/kcms/wallpaper/ui/main.qml	plasma/kcms/systemsettings/kcm_wallpaper.so
+kcm_access	Split views	Accessibility	AbstractKCM	plasma-desktop	src/plasma-desktop/kcms/access	src/plasma-desktop/kcms/access/ui/main.qml	plasma/kcms/systemsettings/kcm_access.so
+kcm_users	Split views	Users	ScrollViewKCM	plasma-workspace	src/plasma-workspace/kcms/users/src	src/plasma-workspace/kcms/users/src/ui/main.qml	plasma/kcms/systemsettings/kcm_users.so
+kcm_keys	Split views	Shortcuts	AbstractKCM	plasma-desktop	src/plasma-desktop/kcms/keys	src/plasma-desktop/kcms/keys/ui/main.qml	plasma/kcms/systemsettings/kcm_keys.so
+kcm_networkmanagement	Split views	Wi-Fi & Networking	Qt Widgets	plasma-nm	src/plasma-nm/kcms/kcm_connections	src/plasma-nm/kcms/kcm_connections/kcm.ui	plasma/kcms/systemsettings_qwidgets/kcm_networkmanagement.so
+kcm_filetypes	Split views	File Associations	Qt Widgets	kde-cli-tools	src/kde-cli-tools/keditfiletype	src/kde-cli-tools/keditfiletype/filetypesview.cpp	plasma/kcms/systemsettings_qwidgets/kcm_filetypes.so
+kcm_fontinst	Split views	Font Management	Qt Widgets	plasma-workspace	src/plasma-workspace/kcms/kfontinst/kcmfontinst	src/plasma-workspace/kcms/kfontinst/kcmfontinst/KCmFontInst.cpp	plasma/kcms/systemsettings_qwidgets/kcm_fontinst.so
+kcm_usb	Split views	USB Devices	Qt Widgets	kinfocenter	src/kinfocenter/kcms/usbview	src/kinfocenter/kcms/usbview/kcmusb.cpp	plasma/kcms/kinfocenter/kcm_usb.so
+kcm_samba	Split views	Samba Status	AbstractKCM	kinfocenter	src/kinfocenter/kcms/samba	src/kinfocenter/kcms/samba/ui/main.qml	plasma/kcms/kinfocenter/kcm_samba.so
+kcm_kdf	Tables and trees	Storage Devices	Qt Widgets	kdf	src/kdf/src	src/kdf/src/kdfwidget.cpp	plasma/kcms/systemsettings_qwidgets/kcm_kdf.so
+kcm_device_automounter	Tables and trees	Device Auto-Mount	Qt Widgets	plasma-desktop	src/plasma-desktop/solid-device-automounter/kcm	src/plasma-desktop/solid-device-automounter/kcm/DeviceAutomounterKCM.ui	plasma/kcms/systemsettings_qwidgets/kcm_device_automounter.so
+kcm_solid_actions	Tables and trees	Device Actions	Qt Widgets	plasma-desktop	src/plasma-desktop/kcms/solid_actions	src/plasma-desktop/kcms/solid_actions/SolidActions.ui	plasma/kcms/systemsettings_qwidgets/kcm_solid_actions.so
+kcm_colord	Tables and trees	Color Management	AbstractKCM	colord-kde	src/colord-kde/colord-kcm	src/colord-kde/colord-kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_colord.so
+kcm_webshortcuts	Tables and trees	Web Search Keywords	Qt Widgets	kio-extras	src/kio-extras/kcms/webshortcuts	src/kio-extras/kcms/webshortcuts/ikwsopts_ui.ui	plasma/kcms/systemsettings_qwidgets/kcm_webshortcuts.so
+kcm_cron	Tables and trees	Task Scheduler	AbstractKCM	kcron	src/kcron/src	src/kcron/src/ui/main.qml	plasma/kcms/systemsettings/kcm_cron.so
+kcm_about-distro	Status and charts	About this System	SimpleKCM	kinfocenter	src/kinfocenter/kcms/about-distro/src	src/kinfocenter/kcms/about-distro/src/ui/main.qml	plasma/kcms/kcm_about-distro.so
+kcm_memory	Status and charts	Memory	SimpleKCM	kinfocenter	src/kinfocenter/kcms/memory	src/kinfocenter/kcms/memory/ui/main.qml	plasma/kcms/kinfocenter/kcm_memory.so
+kcm_energyinfo	Status and charts	Energy	SimpleKCM	kinfocenter	src/kinfocenter/kcms/energy	src/kinfocenter/kcms/energy/ui/main.qml	plasma/kcms/kinfocenter/kcm_energyinfo.so
+kcm_cpu	Text reports	CPU	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/cpu	src/kinfocenter/kcms/cpu/ui/main.qml	plasma/kcms/kinfocenter/kcm_cpu.so
+kcm_block_devices	Text reports	Block Devices	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/block_devices	src/kinfocenter/kcms/block_devices/ui/main.qml	plasma/kcms/kinfocenter/kcm_block_devices.so
+kcm_audio_information	Text reports	Audio	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/audio_information	src/kinfocenter/kcms/audio_information/ui/main.qml	plasma/kcms/kinfocenter/kcm_audio_information.so
+kcm_network	Text reports	Network Interfaces	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/network	src/kinfocenter/kcms/network/ui/main.qml	plasma/kcms/kinfocenter/kcm_network.so
+kcm_pci	Text reports	PCI	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/pci	src/kinfocenter/kcms/pci/ui/main.qml	plasma/kcms/kinfocenter/kcm_pci.so
+kcm_interrupts	Text reports	Interrupts	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/interrupts	src/kinfocenter/kcms/interrupts/ui/main.qml	plasma/kcms/kinfocenter/kcm_interrupts.so
+kcm_sensors	Text reports	Sensors	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/sensors	src/kinfocenter/kcms/sensors/ui/main.qml	plasma/kcms/kinfocenter/kcm_sensors.so
+kcm_firmware_security	Text reports	Firmware Security	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/firmware_security	src/kinfocenter/kcms/firmware_security/ui/main.qml	plasma/kcms/kinfocenter/kcm_firmware_security.so
+kcm_edid	Text reports	EDID	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/edid	src/kinfocenter/kcms/edid/ui/main.qml	plasma/kcms/kinfocenter/kcm_edid.so
+kcm_egl	Text reports	OpenGL (EGL)	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/egl	src/kinfocenter/kcms/egl/ui/main.qml	plasma/kcms/kinfocenter/kcm_egl.so
+kcm_glx	Text reports	OpenGL (GLX)	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/glx	src/kinfocenter/kcms/glx/ui/main.qml	plasma/kcms/kinfocenter/kcm_glx.so
+kcm_vaapi	Text reports	Video Acceleration (VA-API)	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/vaapi	src/kinfocenter/kcms/vaapi/ui/main.qml	plasma/kcms/kinfocenter/kcm_vaapi.so
+kcm_vulkan	Text reports	Vulkan	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/vulkan	src/kinfocenter/kcms/vulkan/ui/main.qml	plasma/kcms/kinfocenter/kcm_vulkan.so
+kcm_opencl	Text reports	OpenCL	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/opencl	src/kinfocenter/kcms/opencl/ui/main.qml	plasma/kcms/kinfocenter/kcm_opencl.so
+kcm_kwinsupportinfo	Text reports	Window Manager	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/kwinsupportinfo	src/kinfocenter/kcms/kwinsupportinfo/ui/main.qml	plasma/kcms/kinfocenter/kcm_kwinsupportinfo.so
+kcm_wayland	Text reports	Wayland	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/wayland	src/kinfocenter/kcms/wayland/ui/main.qml	plasma/kcms/kinfocenter/kcm_wayland.so
+kcm_xserver	Text reports	X-Server	CommandOutputKCM	kinfocenter	src/kinfocenter/kcms/xserver	src/kinfocenter/kcms/xserver/ui/main.qml	plasma/kcms/kinfocenter/kcm_xserver.so
+kcm_gamecontroller	Empty states	Game Controller	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/gamecontroller	src/plasma-desktop/kcms/gamecontroller/ui/main.qml	plasma/kcms/systemsettings/kcm_gamecontroller.so
+kcm_tablet	Empty states	Drawing Tablet	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/tablet	src/plasma-desktop/kcms/tablet/ui/main.qml	plasma/kcms/systemsettings/kcm_tablet.so
+kcm_cellular_network	Empty states	Cellular Network	SimpleKCM	plasma-nm	src/plasma-nm/kcms/kcm_cellularnetwork	src/plasma-nm/kcms/kcm_cellularnetwork/ui/main.qml	plasma/kcms/systemsettings/kcm_cellular_network.so
+kwincompositing	Empty states	Compositor	Qt Widgets	kwin-x11	src/kwin-x11/src/kcms/compositing	src/kwin-x11/src/kcms/compositing/compositing.ui	plasma/kcms/systemsettings_qwidgets/kwincompositing.so

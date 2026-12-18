@@ -11,6 +11,18 @@ source_dir=$cache/source
 build_dir=$cache/build
 mkdir -p "$cache"
 
+# Standalone layout experiment. Only the installed KDE libraries and KCMs are needed.
+if [[ ${1:-} == --stack ]]; then
+    shift
+    stack_build=$cache/stack
+    if [[ ! -f $stack_build/build.ninja ]]; then
+        cmake -S src/stack -B "$stack_build" -G Ninja -DCMAKE_BUILD_TYPE=Release >&2
+    fi
+    cmake --build "$stack_build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" >&2
+    if [[ ${1:-} == --build-only ]]; then exit 0; fi
+    exec "$stack_build/kcm-stack" "$@"
+fi
+
 if [[ ! -d $upstream ]]; then
     git clone --quiet --bare --depth 1 --branch "v$version" https://invent.kde.org/plasma/systemsettings.git "$upstream"
 fi
@@ -19,7 +31,23 @@ if [[ $(git --git-dir="$upstream" rev-parse "v$version^{commit}") != "$commit" ]
     exit 1
 fi
 
+# The opt-in lives in the disposable preview cache. The stack comparison
+# above and builds without the local source workspace remain independent.
+local_kcms=0
 sources=(src/ClassicNavigation.{cpp,h} src/GroupSettings.{cpp,h})
+if [[ -f $cache/use-local-kcms && -x kcm-sources/preview ]]; then
+    local_kcms=1
+    patches+=(kcm-sources/classic.patch)
+    sources+=(src/stack/widgetform.{cpp,h} src/stack/{audioform,panelform}.cpp)
+fi
+
+# The optional application has its own identity, resources and build tree.
+if [[ ${1:-} == --build-prototype ]]; then
+    source_dir=$cache/prototype/source
+    build_dir=$cache/prototype/build
+    patches+=(prototype.patch)
+    set -- --build-only
+fi
 
 # Assemble the regular Oxygen fix first, then add the optional layouts.
 stamp=$(sha256sum "${patches[@]}")
@@ -41,9 +69,16 @@ if [[ ! -f $build_dir/build.ninja || $source_dir/.stamp -nt $build_dir/build.nin
     cmake -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 fi
 cmake --build "$build_dir" --target systemsettings --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+if [[ ${1:-} == --installed ]]; then
+    local_kcms=0
+    shift
+fi
 case "${1:-}" in
     --build-only) exit 0 ;;
     --normal) export SYSTEMSETTINGS_PREVIEW_NORMAL=1 SYSTEMSETTINGS_USE_DESKTOP_STYLE=1; shift ;;
     --system-style) export SYSTEMSETTINGS_USE_DESKTOP_STYLE=1; shift ;;
 esac
+if (( local_kcms )); then
+    exec ./kcm-sources/preview --classic "$@"
+fi
 exec "$build_dir/bin/systemsettings" "$@"

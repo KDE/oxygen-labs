@@ -1,0 +1,5 @@
+package	installed_version	upstream_version	sha256	kde_archive
+kcmutils	6.31.0-1	6.31.0	e7c96296f2cc31b68c323559890df1e197dcb9c663822682dc97737c1b811610	https://download.kde.org/stable/frameworks/6.31/kcmutils-6.31.0.tar.xz
+kirigami	6.31.0-1.2	6.31.0	811a8a150e636216269c0346e62470997fa282113a39e32b2d332bd5969926f0	https://download.kde.org/stable/frameworks/6.31/kirigami-6.31.0.tar.xz
+qqc2-desktop-style	6.31.0-1.2	6.31.0	e01350ca31cf1250b9de0801ecba31a0406cab24c81a3e70dfc90c24acf8d717	https://download.kde.org/stable/frameworks/6.31/qqc2-desktop-style-6.31.0.tar.xz
+sonnet	6.31.0-1	6.31.0	8a0db04df7c8d9d386dddc2e5d94f1504b15c63b3dc091a4eeb2519788b5aec6	https://download.kde.org/stable/frameworks/6.31/sonnet-6.31.0.tar.xz

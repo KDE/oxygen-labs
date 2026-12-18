@@ -1,0 +1,13 @@
+kcm_netpref
+kcm_qtquicksettings
+kcm_proxy
+kcm_kwallet5
+kcm_kwinoptions_x11
+kcm_audiocd
+kcm_kgamma
+kcm_cddb
+kcm_kwinscreenedges
+kcm_kwinscreenedges_x11
+kcm_spellchecking
+kcm_recentFiles
+classic_group
