@@ -11,6 +11,8 @@ and light panels are movable items inside one frameless window. A third
 panel uses a reference image so you can compare the live rendering with
 the artwork. Running the scene leaves your desktop style unchanged.
 
+[![Dark and light Oxygen panels beside the five style sliders, with a reference window behind the light panel](screenshots/overview.png)](screenshots/overview.png)
+
 ## Authorship
 
 **Nuno Pinheiro designed the experiment and wrote its entire codebase,**
@@ -39,6 +41,21 @@ The scene opens at 1920 × 1080. Use the desktop's close-window shortcut
 (usually Alt+F4) to exit. The three small buttons on each panel are visual
 samples. There is no installation step or dependency on the Oxygen-Labs
 CMake build.
+
+## Screenshots
+
+The red outline exaggerates the movement of the button face. Follow the
+crosses along the top and bottom edges to see how the pressed side narrows.
+
+| Press near the left edge | At rest | Press near the right edge |
+| --- | --- | --- |
+| [![Left end of the outline squeezed inward](screenshots/press-left.png)](screenshots/press-left.png) | [![Rounded outline with straight top and bottom edges](screenshots/rest.png)](screenshots/rest.png) | [![Right end of the outline squeezed inward](screenshots/press-right.png)](screenshots/press-right.png) |
+
+Click **Collapse** to open the cutout. The sharp lower edge of the dark
+reference window becomes a soft transition to the blue wallpaper inside
+the opening.
+
+[![Expanded cutout showing the blurred edge of the reference window over Elarum](screenshots/cutout.png)](screenshots/cutout.png)
 
 ## Things to try
 

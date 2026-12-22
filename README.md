@@ -35,7 +35,8 @@ it automatically; installation remains an explicit choice.
 [Oxygen Materials](experimental/oxygen-materials/) is a Qt Quick experiment
 in window surfaces and button motion. Press a button near either end
 to see how the surface bends, or move a window over the wallpaper to explore
-the blur inside its cutout. [Try the scene](experimental/oxygen-materials/#run-the-scene)
+the blur inside its cutout. [Compare the screenshots](experimental/oxygen-materials/README.md#screenshots),
+[try the scene](experimental/oxygen-materials/README.md#run-the-scene)
 or [follow the rendering code](experimental/oxygen-materials/HOW_IT_WORKS.md).
 
 **Nuno Pinheiro designed and wrote all of the code for this experiment.**

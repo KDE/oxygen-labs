@@ -11,6 +11,14 @@ Controls `Button`. Qt supplies the input state, including `down`,
 `hovered` and `pressX`. The component supplies its own background and
 label. Several layers react to the same press.
 
+Compare the shadow under **Collapse** with the shadow under **Sane**.
+At 2.5× scale you can see the gap close under the left side of the
+pressed button while the button below stays raised.
+
+| At rest | Holding down the left side of Collapse |
+| --- | --- |
+| [![Raised Collapse and Sane buttons with soft shadows](screenshots/raised.png)](screenshots/raised.png) | [![Collapse bends down on the left and casts a shorter shadow](screenshots/pressed.png)](screenshots/pressed.png) |
+
 | Layer | Response |
 | --- | --- |
 | Shadow | A blurred copy changes its margins, vertical offset and blur on press. |
@@ -39,7 +47,7 @@ moving briefly after the label has settled.
 [ButtonShapeGlow.qml](qq2Styling/ButtonShapeGlow.qml) draws a related
 path for the glow. It uses a fixed purple fill. The red `tenPointObject`
 in [oxygen-materials.qml](oxygen-materials.qml) has its own deformation equations and larger
-offsets so you can follow the control points as you press it.
+offsets so you can [compare left and right presses](README.md#screenshots).
 
 ## From the wallpaper to a blurred cutout
 
