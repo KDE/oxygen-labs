@@ -16,8 +16,7 @@ the artwork. Running the scene leaves your desktop style unchanged.
 ## Authorship
 
 **Nuno Pinheiro designed the experiment and wrote its entire codebase,**
-including the QML components and fragment shader. Of the files contributed
-here, only the Markdown documentation was generated with AI.
+including the QML components and fragment shader.
 
 ## Run the scene
 
@@ -93,3 +92,7 @@ The [code walkthrough](HOW_IT_WORKS.md) explains how the shapes, animation
 and masking fit together. The background is the original 2560 × 1600
 Oxygen **Elarum** wallpaper, also known as **Elarun**. The project follows
 the [Oxygen-Labs licensing terms](../../README.md#licensing).
+
+## Documentation credit
+
+For Oxygen Materials, only the Markdown documentation was generated with AI.

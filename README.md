@@ -40,7 +40,6 @@ the blur inside its cutout. [Compare the screenshots](experimental/oxygen-materi
 or [follow the rendering code](experimental/oxygen-materials/HOW_IT_WORKS.md).
 
 **Nuno Pinheiro designed and wrote all of the code for this experiment.**
-The only AI-generated content in this contribution is the Markdown documentation.
 
 [oxygen-weather](experimental/oxygen-weather/) is in **experimental/**:
 a separate weather applet based on KDE Weather Report and its original
@@ -117,3 +116,7 @@ Oxygen-Labs uses the GNU General Public License, version 2 or later
 Existing upstream copyright and license notices remain authoritative.
 SPDX license texts are provided in [LICENSES/](LICENSES/), including the
 LGPL-2.0-or-later and BSD-3-Clause licenses used by some weather applet files.
+
+## Documentation credit
+
+For Oxygen Materials, only the Markdown documentation was generated with AI.
