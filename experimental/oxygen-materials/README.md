@@ -54,7 +54,7 @@ Click **Collapse** to open the cutout. The sharp lower edge of the dark
 reference window becomes a soft transition to the blue wallpaper inside
 the opening.
 
-[![Expanded cutout showing the blurred edge of the reference window over Elarum](screenshots/cutout.png)](screenshots/cutout.png)
+[![Expanded cutout showing the blurred edge of the reference window](screenshots/cutout.png)](screenshots/cutout.png)
 
 ## Things to try
 
@@ -89,8 +89,7 @@ the opening.
 - Crazy and Sane change their captions. They do not switch animation modes.
 
 The [code walkthrough](HOW_IT_WORKS.md) explains how the shapes, animation
-and masking fit together. The background is the original 2560 × 1600
-Oxygen **Elarum** wallpaper, also known as **Elarun**. The project follows
+and masking fit together. The project follows
 the [Oxygen-Labs licensing terms](../../README.md#licensing).
 
 ## Documentation credit
