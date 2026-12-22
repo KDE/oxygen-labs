@@ -1,6 +1,6 @@
-# How the Oxygen scene works
+# How Oxygen Materials works
 
-Start in [stuf.qml](stuf.qml). The easiest way to follow the experiment
+Start in [oxygen-materials.qml](oxygen-materials.qml). The easiest way to follow the experiment
 is to trace two events through the scene. The first is a press on a
 button. The second is moving a cutout across the wallpaper.
 
@@ -38,7 +38,7 @@ moving briefly after the label has settled.
 
 [ButtonShapeGlow.qml](qq2Styling/ButtonShapeGlow.qml) draws a related
 path for the glow. It uses a fixed purple fill. The red `tenPointObject`
-in [stuf.qml](stuf.qml) has its own deformation equations and larger
+in [oxygen-materials.qml](oxygen-materials.qml) has its own deformation equations and larger
 offsets so you can follow the control points as you press it.
 
 ## From the wallpaper to a blurred cutout
@@ -94,9 +94,9 @@ one dimension.
 
 ## Project and shader files
 
-[stuf.qmlproject](stuf.qmlproject) selects the entry point for Qt Creator.
+[oxygen-materials.qmlproject](oxygen-materials.qmlproject) selects the entry point for Qt Creator.
 Running from disk resolves the QML components, images and shader relative
-to the source files. [stuf.qrc](stuf.qrc) lists the QML and artwork but
+to the source files. [oxygen-materials.qrc](oxygen-materials.qrc) lists the QML and artwork but
 omits the shader package. A resource-only build needs to include
 `opacitymask.frag.qsb` alongside `OpacityMaskBlue.qml`.
 

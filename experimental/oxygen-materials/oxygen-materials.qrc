@@ -12,7 +12,7 @@
         <file>qq2Styling/ButtonShape.qml</file>
         <file>qq2Styling/ButtonShapeGlow.qml</file>
         <file>qq2Styling/CollapseButton.qml</file>
-        <file>stuf.qml</file>
-        <file>stuf.qmlproject</file>
+        <file>oxygen-materials.qml</file>
+        <file>oxygen-materials.qmlproject</file>
     </qresource>
 </RCC>

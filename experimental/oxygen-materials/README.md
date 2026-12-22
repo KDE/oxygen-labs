@@ -1,4 +1,4 @@
-# Oxygen window and button experiments
+# Oxygen Materials
 
 What should a button do when you press it just inside the left edge?
 In this experiment the left side gives way more than the right. Move the
@@ -23,17 +23,17 @@ Use Qt 6 with Qt Quick, Controls, Shapes and Effects. The scene was tested
 with Qt 6.12. Use a graphics backend that supports shader effects to see
 the masked blur and shadows. The software renderer omits those effects.
 
-Open [stuf.qmlproject](stuf.qmlproject) in Qt Creator, select a desktop
-Qt 6 kit and run [stuf.qml](stuf.qml). Alternatively, from this directory
+Open [oxygen-materials.qmlproject](oxygen-materials.qmlproject) in Qt Creator, select a desktop
+Qt 6 kit and run [oxygen-materials.qml](oxygen-materials.qml). Alternatively, from this directory
 use the QML runtime in your Qt 6 installation.
 
 ```sh
-qml stuf.qml
+qml oxygen-materials.qml
 ```
 
 If `qml` reports that a library import requires a version, check
 `qml --version`. On systems where that command selects Qt 5, use the Qt 6
-executable directly, for example `/usr/lib/qt6/bin/qml stuf.qml`.
+executable directly, for example `/usr/lib/qt6/bin/qml oxygen-materials.qml`.
 
 The scene opens at 1920 × 1080. Use the desktop's close-window shortcut
 (usually Alt+F4) to exit. The three small buttons on each panel are visual
