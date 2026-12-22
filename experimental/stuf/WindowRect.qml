@@ -1,0 +1,247 @@
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Shapes
+
+Item {
+    id: windowRect
+
+    required property var style
+    required property Item sceneContent
+    required property Item backgroundItem
+    property alias textureSource: texture.source
+    property alias textureOpacity: texture.opacity
+    property alias textureScale: texture.scale
+    property color glowBaseColor: "#41332c"
+    property color outlineBaseColor: "#9f7865"
+    property color windowBgColor: windowRect.style.backgroundColor
+    property color shadowColor: windowRect.style.backgroundColor
+    property real blurBrightness: -0.4
+    property real blurOpacity: 1.0
+    property color holleShadowColor: "black"
+    property real holleWidth: 300
+    property real holleHeight: 300
+    property bool mouseGlowEnabled: true
+    property real mouseGlowRadius: 220
+    property color mouseGlowColor: "#8a4dff"
+    property real mouseGlowX: width
+    property real mouseGlowY: height
+
+    width: 600
+    height: 480
+
+    HoverHandler {
+        id: mouseTracker
+        // HoverHandler does not grab the pointer, so resize cursors on DragResizable edges are unaffected
+        onPointChanged: {
+            windowRect.mouseGlowX = mouseTracker.point.position.x
+            windowRect.mouseGlowY = mouseTracker.point.position.y
+        }
+        enabled: false
+    }
+
+    Item {
+        id: mouseGlowOverlay
+        z: 2
+        anchors.fill: parent
+        visible: windowRect.mouseGlowEnabled
+        opacity: windowRect.mouseGlowEnabled && mouseTracker.hovered ? 1.0 : 0.0
+        enabled: visible
+
+        Behavior on opacity {
+            NumberAnimation { duration: 320; easing.type: Easing.InQuad }
+        }
+
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: windowRect.mouseGlowX
+                    centerY: windowRect.mouseGlowY
+                    centerRadius: windowRect.mouseGlowRadius
+                    focalX: centerX
+                    focalY: centerY
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.rgba(
+                            windowRect.mouseGlowColor.r,
+                            windowRect.mouseGlowColor.g,
+                            windowRect.mouseGlowColor.b,
+                            0.28
+                        )
+                    }
+                    GradientStop { position: 0.6; color: "transparent" }
+                }
+                startX: 0
+                startY: 0
+                PathLine { x: mouseGlowOverlay.width; y: 0 }
+                PathLine { x: mouseGlowOverlay.width; y: mouseGlowOverlay.height }
+                PathLine { x: 0; y: mouseGlowOverlay.height }
+                PathLine { x: 0; y: 0 }
+            }
+        }
+    }
+
+    Rectangle {
+        id: shadowSource
+        anchors.fill: parent
+        anchors.margins: -3
+        anchors.topMargin: -1
+        anchors.bottomMargin: -4
+        radius: windowRect.style.cornerRadius - anchors.margins
+        color: windowRect.shadowColor
+        visible: false
+        layer.enabled: true
+    }
+    Rectangle {
+        id: shadowSource2
+        anchors.fill: parent
+        anchors.margins: -6
+        anchors.topMargin: 0
+        anchors.bottomMargin: -12
+        radius: windowRect.style.cornerRadius - anchors.margins
+        color: windowRect.shadowColor
+        visible: false
+        layer.enabled: true
+    }
+    MultiEffect {
+        id: shadowEffect
+        blurEnabled: true
+        blurMax: 16
+        blur: 1
+        source: shadowSource
+        anchors.fill: shadowSource
+        paddingRect: Qt.rect(20, 20, 20, 20)
+        brightness: -0.2
+        opacity: 0.6
+    }
+    MultiEffect {
+        id: shadowEffect1
+        blurEnabled: true
+        blurMax: 96
+        blur: 1
+        source: shadowSource2
+        anchors.fill: shadowSource2
+        paddingRect: Qt.rect(20, 20, 20, 20)
+        brightness: -0.2
+        opacity: 1
+    }
+
+    Rectangle {
+        id: windowOutline
+
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: windowRect.outlineBaseColor }
+            GradientStop { position: 0.05; color: Qt.darker(windowRect.outlineBaseColor, 1.4) }
+            GradientStop { position: 0.95; color: Qt.darker(windowRect.outlineBaseColor, 1.45) }
+            GradientStop { position: 1.0; color: Qt.darker(windowRect.outlineBaseColor, 2.15) }
+        }
+        radius: windowRect.style.cornerRadius - anchors.margins
+        anchors.fill: parent
+        anchors.margins: -1
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(width * windowRect.style.globalScale, height * windowRect.style.globalScale)
+    }
+
+    Rectangle {
+        id: windowspace
+
+        anchors.fill: parent
+        radius: windowRect.style.cornerRadius + 1
+        color: windowRect.windowBgColor
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(width * windowRect.style.globalScale, height * windowRect.style.globalScale)
+    }
+    Item {
+        id: topGlow
+
+        anchors.fill: windowspace
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(width * windowRect.style.globalScale, height * windowRect.style.globalScale)
+        visible: false
+        Rectangle {
+            id: topGlowRect
+
+            width: 1900
+            height: 850
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: "transparent"
+            Shape {
+                anchors.fill: parent
+                transform: Scale { yScale: 0.3; origin.y: 0 }
+                ShapePath {
+                    fillGradient: RadialGradient {
+                        centerX: topGlowRect.width / 2
+                        centerY: 0
+                        centerRadius: topGlowRect.width * 0.5
+                        focalX: centerX
+                        focalY: 0
+                        GradientStop { position: 0.0; color: Qt.rgba(windowRect.glowBaseColor.r, windowRect.glowBaseColor.g, windowRect.glowBaseColor.b, 1.0) }
+                        GradientStop { position: 0.3; color: Qt.rgba(windowRect.glowBaseColor.r, windowRect.glowBaseColor.g, windowRect.glowBaseColor.b, 0.39) }
+                        GradientStop { position: 0.5; color: Qt.rgba(windowRect.glowBaseColor.r, windowRect.glowBaseColor.g, windowRect.glowBaseColor.b, 0.13) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                    strokeColor: "transparent"
+                    startX: 0; startY: 0
+                    PathLine { x: topGlowRect.width; y: 0 }
+                    PathLine { x: topGlowRect.width; y: topGlowRect.height }
+                    PathLine { x: 0; y: topGlowRect.height }
+                    PathLine { x: 0; y: 0 }
+                }
+            }
+        }
+        Image {
+            id: texture
+
+            source: "./images/texture.png"
+            x: 0
+            y: 0
+            width: windowRect.backgroundItem.width * 4
+            height: windowRect.backgroundItem.height * 4
+            visible: true
+            fillMode: Image.Tile
+            opacity: windowRect.style.textureOpacity
+            scale: 0.25
+            transformOrigin: Item.TopLeft
+        }
+    }
+    Holle {
+        id: holle
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        x: 0
+        width: Math.max(0,Math.min(windowRect.holleWidth, parent.width))
+        height: Math.max(0,Math.min(windowRect.holleHeight, parent.height-windowRect.style.cornerRadius * 2))
+        y: windowRect.style.cornerRadius * 2 - 2
+    }
+    MultiEffect {
+        id: glowEffect
+        maskEnabled: true
+        source: topGlow
+        maskThresholdMin: 0.2
+        maskSource: windowspace
+        anchors.fill: windowspace
+    }
+
+    DragResizable {
+        target: windowRect
+        anchors.fill: target
+    }
+    DragResizable {
+        target: holle
+        width: holle.width
+        height: holle.height
+        anchors.fill: target
+        dragEnabled: false
+        leftEdge: false
+        bottomEdge: false
+        minWidth: 0
+        minHeight: 0
+        maxWidth: windowRect.width - windowRect.style.cornerRadius * 2
+        maxHeight: windowRect.height - windowRect.style.cornerRadius * 2
+
+    }
+}

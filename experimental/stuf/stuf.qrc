@@ -1,0 +1,18 @@
+<RCC>
+    <qresource>
+        <file>DragResizable.qml</file>
+        <file>Holle.qml</file>
+        <file>OpacityMaskBlue.qml</file>
+        <file>RoundedRectShape.qml</file>
+        <file>WindowRect.qml</file>
+        <file>images/image1.png</file>
+        <file>images/darkWindow.png</file>
+        <file>images/texture.png</file>
+        <file>images/texture2.png</file>
+        <file>qq2Styling/ButtonShape.qml</file>
+        <file>qq2Styling/ButtonShapeGlow.qml</file>
+        <file>qq2Styling/CollapseButton.qml</file>
+        <file>stuf.qml</file>
+        <file>stuf.qmlproject</file>
+    </qresource>
+</RCC>

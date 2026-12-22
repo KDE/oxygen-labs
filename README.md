@@ -32,6 +32,15 @@ it automatically; installation remains an explicit choice.
 
 ## Current components
 
+[Oxygen window and button experiments](experimental/stuf/) are two
+interactive Qt Quick studies in one scene. Press a button near either end
+to see how the surface bends, or move a window over the wallpaper to explore
+the blur inside its cutout. [Try the scene](experimental/stuf/#run-the-scene)
+or [follow the rendering code](experimental/stuf/HOW_IT_WORKS.md).
+
+**Nuno Pinheiro designed and wrote all of the code for this experiment.**
+The only AI-generated content in this contribution is the Markdown documentation.
+
 [oxygen-weather](experimental/oxygen-weather/) is in **experimental/**:
 a separate weather applet based on KDE Weather Report and its original
 authors' work, with an experimental Oxygen-oriented layout. Enable it explicitly

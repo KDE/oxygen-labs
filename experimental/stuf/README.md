@@ -1,0 +1,78 @@
+# Oxygen window and button experiments
+
+What should a button do when you press it just inside the left edge?
+In this experiment the left side gives way more than the right. Move the
+pointer to the other end and the response reverses. Release it and watch
+the outline, label and shadow settle at different speeds.
+
+This is a Qt Quick playground for exploring that response and the way
+light, texture and depth work together in an Oxygen interface. The dark
+and light panels are movable items inside one frameless window. A third
+panel uses a reference image so you can compare the live rendering with
+the artwork. Running the scene leaves your desktop style unchanged.
+
+## Authorship
+
+**Nuno Pinheiro designed the experiment and wrote its entire codebase,**
+including the QML components and fragment shader. Of the files contributed
+here, only the Markdown documentation was generated with AI.
+
+## Run the scene
+
+Use Qt 6 with Qt Quick, Controls, Shapes and Effects. The scene was tested
+with Qt 6.12. Use a graphics backend that supports shader effects to see
+the masked blur and shadows. The software renderer omits those effects.
+
+Open [stuf.qmlproject](stuf.qmlproject) in Qt Creator, select a desktop
+Qt 6 kit and run [stuf.qml](stuf.qml). Alternatively, from this directory
+use the QML runtime in your Qt 6 installation.
+
+```sh
+qml stuf.qml
+```
+
+If `qml` reports that a library import requires a version, check
+`qml --version`. On systems where that command selects Qt 5, use the Qt 6
+executable directly, for example `/usr/lib/qt6/bin/qml stuf.qml`.
+
+The scene opens at 1920 × 1080. Use the desktop's close-window shortcut
+(usually Alt+F4) to exit. The three small buttons on each panel are visual
+samples. There is no installation step or dependency on the Oxygen-Labs
+CMake build.
+
+## Things to try
+
+1. **Press the red outline on the light panel.** Compare a press in the
+   middle with one near each end. The crosses show the ten points used by
+   this exaggerated demonstration of the button geometry.
+2. **Press and hold a labelled button.** Watch how the shadow contracts
+   and the label moves. Release the button to see the elastic rebound.
+3. **Click Collapse on the light panel.** The bottom-left cutout grows
+   from 40 × 40 to 400 × 250. Its width settles before its height.
+   Click Restore to reverse the animation.
+4. **Drag a panel across the reference artwork.** Look through the cutout
+   while changing Blur Opacity. Try resizing the cutout using its top or
+   right edge after trying the animation.
+
+| Control | What changes |
+| --- | --- |
+| Corner Radius | The curvature of the panels, cutouts and buttons |
+| Texture Opacity | The amount of surface grain, from 0 to 20% |
+| Scale | The magnification of the scene elements, from 1× to 4× |
+| Blur Opacity | The balance between the solid surface and the blurred background |
+| Global Volume | The contrast between light and dark stops in the button gradients |
+
+## Known limitations
+
+- Both Collapse buttons control the light panel. Each keeps its own label
+  state, so the two labels can disagree.
+- Resizing the cutout manually can leave the dragged dimension fixed
+  during subsequent animations. Reopen the scene to reset it.
+- At higher scales the resize handles can move faster than the pointer
+  and the sampled background can drift out of alignment.
+- Crazy and Sane change their captions. They do not switch animation modes.
+
+The [code walkthrough](HOW_IT_WORKS.md) explains how the shapes, animation
+and masking fit together. The background is the original 2560 × 1600
+Oxygen **Elarum** wallpaper, also known as **Elarun**. The project follows
+the [Oxygen-Labs licensing terms](../../README.md#licensing).
