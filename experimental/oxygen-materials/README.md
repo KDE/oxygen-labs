@@ -94,4 +94,4 @@ the [Oxygen-Labs licensing terms](../../README.md#licensing).
 
 ## Documentation credit
 
-For Oxygen Materials, only the Markdown documentation was generated with AI.
+For Oxygen Materials, **only** the Markdown documentation was generated with AI.

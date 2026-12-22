@@ -119,4 +119,4 @@ LGPL-2.0-or-later and BSD-3-Clause licenses used by some weather applet files.
 
 ## Documentation credit
 
-For Oxygen Materials, only the Markdown documentation was generated with AI.
+For Oxygen Materials, **only** the Markdown documentation was generated with AI.
