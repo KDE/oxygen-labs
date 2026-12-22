@@ -57,21 +57,47 @@ Shape {
         }
     }
 
-    property var points: [
-        Qt.point(radius - deltaLeft, deltaLeft),
-        Qt.point(clampedMouseX, deltaYCenter),
-        Qt.point(width - radius + deltaRight, deltaRight),
-        Qt.point(width, radius),
-        Qt.point(width, height - radius),
-        Qt.point(width - radius + deltaRight, height - deltaRight),
-        Qt.point(clampedMouseX, height - deltaYCenter),
-        Qt.point(radius - deltaLeft, height - deltaLeft),
-        Qt.point(0, height - radius),
-        Qt.point(0, radius)
-    ]
+    property var points: {
+        // Leave room between the edges during the elastic overshoot.
+        const l = Math.min(deltaLeft, height * 0.45)
+        const r = Math.min(deltaRight, height * 0.45)
+        const c = Math.min(deltaYCenter, height * 0.45)
+        // Keep the short PathCurve segment from folding back near the corner.
+        const margin = Math.min(width / 2, radius + (width - 2 * radius) * 0.24)
+        const x = Math.max(margin, Math.min(clampedMouseX, width - margin))
 
-    readonly property real leftArcRadius: Math.max(0, radius - deltaLeft)
-    readonly property real rightArcRadius: Math.max(0, radius - deltaRight)
+        // Meet the long edge tangentially at the end of each arc.
+        function contact(distance, inset, arc) {
+            const dx = distance - arc
+            const dy = c - inset - arc
+            const length = Math.hypot(dx, dy)
+            if (arc <= 0 || length <= arc)
+                return Qt.point(arc, inset)
+            const angle = Math.atan2(dy, dx) + Math.asin(arc / length)
+            return Qt.point(arc * (1 + Math.sin(angle)),
+                            inset + arc * (1 - Math.cos(angle)))
+        }
+
+        const left = contact(x, l, leftArcRadius)
+        const right = contact(width - x, r, rightArcRadius)
+        return [
+            left,
+            Qt.point(x, c),
+            Qt.point(width - right.x, right.y),
+            Qt.point(width, r + rightArcRadius),
+            Qt.point(width, height - (r + rightArcRadius)),
+            Qt.point(width - right.x, height - right.y),
+            Qt.point(x, height - c),
+            Qt.point(left.x, height - left.y),
+            Qt.point(0, height - (l + leftArcRadius)),
+            Qt.point(0, l + leftArcRadius)
+        ]
+    }
+
+    readonly property real leftArcRadius: Math.min(radius, width / 2,
+            Math.max(height * 0.05, height / 2 - deltaLeft))
+    readonly property real rightArcRadius: Math.min(radius, width / 2,
+            Math.max(height * 0.05, height / 2 - deltaRight))
 
     ShapePath {
         strokeColor: "transparent"
