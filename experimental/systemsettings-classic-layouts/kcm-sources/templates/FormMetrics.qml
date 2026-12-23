@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
+import QtQuick.Controls as QQC
 import org.kde.kirigami.platform as Platform
 
 // All positions come from the page width. Long labels wrap inside the same column.
@@ -11,10 +12,10 @@ QtObject {
     readonly property bool stacked: contentWidth < 28 * unit
     readonly property int columnGap: Platform.Units.largeSpacing
     // A ten-unit column holds 56 of 59 sampled labels on one line.
-    readonly property int labelLimit: 10 * unit
-    readonly property int controlOffset: stacked ? 0 : Math.max(labelLimit + columnGap, Math.round(contentWidth * 0.37))
+    readonly property int minimumLabelWidth: 10 * unit
+    readonly property int controlOffset: stacked ? 0 : Math.max(minimumLabelWidth + columnGap, Math.round(contentWidth / 3))
     readonly property int labelArea: Math.max(0, controlOffset - columnGap)
-    readonly property int labelWidth: Math.min(labelArea, labelLimit)
+    readonly property int labelWidth: labelArea
 
     // Adjacent spans share one gap. Two small fields fit one medium field,
     // two medium fields fit one large field, and so on.
@@ -47,12 +48,13 @@ QtObject {
     }
 
     readonly property int rowGap: Platform.Units.mediumSpacing
-    // The local icon preview uses the same section style as the stack.
+    // Icon View and KCM Stack use extra spacing above section titles.
     // The active layout can change while a settings page stays open.
     readonly property bool iconPreview: typeof oxygenIconView !== "undefined" && !!oxygenIconView?.checked
     property bool stackPreview: Qt.application.name === "oxygen-kcm-stack" || iconPreview
-    readonly property real sectionFontScale: 1.15 * (stackPreview ? 1.4 : 1)
-    readonly property int sectionFontWeight: stackPreview ? Font.Light : Font.DemiBold
+    readonly property real sectionFontScale: 1.15 * 1.4
+    readonly property int sectionFontWeight: Font.Light
     readonly property int sectionTopPadding: stackPreview ? Platform.Units.largeSpacing + Platform.Units.smallSpacing : 0
+    property Component sectionLine: QQC.MenuSeparator {}
     readonly property int sectionGap: Platform.Units.largeSpacing * 2
 }

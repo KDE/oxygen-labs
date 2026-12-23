@@ -4,8 +4,8 @@ This is the live [stack order](../src/stack/layouts.cpp) for the 118 local modul
 
 | Position | Group | Modules | Scope |
 | --- | --- | ---: | --- |
-| 1–43 | Adapted forms | 43 | Already using the shared columns in the local preview |
-| 44–57 | Page candidates | 14 | A main page, tab or settings panel has a group of labelled fields |
+| 1–44 | Adapted forms | 44 | Already using the shared columns in the local preview |
+| 45–57 | Page candidates | 13 | A main page, tab or settings panel has a group of labelled fields |
 | 58–79 | Detail candidates | 22 | A secondary editor, dialog or details view has suitable rows |
 | 80–118 | Other modules | 39 | Primarily lists, galleries, tables, diagrams and reports |
 
@@ -18,7 +18,7 @@ Compare **Keyboard** and **Recent Files** to see how QML and Qt Widgets share th
 | Layout | Modules |
 | --- | --- |
 | Compact forms | [Software Update](src/discover/kcm/ui/main.qml), [KRunner Settings](src/plasma-desktop/kcms/runners/krunner/ui/main.qml), [Screen Locking](src/kscreenlocker/kcm/ui/main.qml), [Touchscreen](src/plasma-desktop/kcms/touchscreen/ui/main.qml), [Desktop Session](src/plasma-desktop/kcms/ksmserver/ui/main.qml), [Connection Preferences](src/kio-extras/kcms/netpref/netpref.cpp), [Plasma Renderer](src/plasma-desktop/kcms/qtquicksettings/kcmqtquicksettingswidget.ui), [Proxy](src/kio-extras/kcms/proxy/kproxydlg.ui) |
-| Sectioned forms | [Mouse](src/plasma-desktop/kcms/mouse/ui/main.qml), [Touchpad](src/plasma-desktop/kcms/touchpad/ui/main.qml), [General Behavior](src/plasma-desktop/kcms/workspaceoptions/ui/main.qml), [Notifications](src/plasma-workspace/kcms/notifications/ui/main.qml), [Animations](src/kwin/src/kcms/animations/ui/main.qml), [Animations (X11)](src/kwin-x11/src/kcms/animations/ui/main.qml), [Legacy X11 App Support](src/kwin/src/kcms/xwayland/ui/main.qml), [User Feedback](src/plasma-workspace/kcms/feedback/ui/main.qml), [KDE Wallet](src/kwalletmanager/src/konfigurator/walletconfigwidget.ui) |
+| Sectioned forms | [Mouse](src/plasma-desktop/kcms/mouse/ui/main.qml), [Touchpad](src/plasma-desktop/kcms/touchpad/ui/main.qml), [General Behavior](src/plasma-desktop/kcms/workspaceoptions/ui/main.qml), [Notifications](src/plasma-workspace/kcms/notifications/ui/main.qml), [Animations](src/kwin/src/kcms/animations/ui/main.qml), [Animations (X11)](src/kwin-x11/src/kcms/animations/ui/main.qml), [Legacy X11 App Support](src/kwin/src/kcms/xwayland/ui/main.qml), [User Feedback](src/plasma-workspace/kcms/feedback/ui/main.qml), [Quick Settings](src/plasma-desktop/kcms/landingpage/ui/main.qml), [KDE Wallet](src/kwalletmanager/src/kcm/ui/main.qml) ([older Widgets version](src/kwalletmanager/src/konfigurator/walletconfigwidget.ui)) |
 | Repeated fields | [Locations](src/plasma-desktop/kcms/desktoppaths/ui/main.qml), [Fonts](src/plasma-workspace/kcms/fonts/ui/main.qml), [Default Applications](src/plasma-workspace/kcms/componentchooser/ui/main.qml) |
 | Tabbed forms | [Window Behavior](src/kwin/src/kcms/options/ui/main.qml), [Window Behavior (X11)](src/kwin-x11/src/kcms/options/focus.ui), [Power Management](src/powerdevil/kcm/ui/main.qml), [Audio CDs](src/audiocd-kio/kcmaudiocd/audiocdconfig.ui), [CDDB Retrieval](src/libkcddb/kcmcddb/cddbconfigwidget.ui) |
 | Display controls | [Display Configuration](src/kscreen/kcm/ui/main.qml), [Gamma](src/kgamma/kcmkgamma/kgamma.cpp), [Night Light](src/plasma-workspace/kcms/nightlight/ui/main.qml), [Day-Night Cycle](src/plasma-workspace/kcms/nighttime/ui/main.qml), [Screen Edges](src/kwin/src/kcms/screenedges/main.ui), [Screen Edges (X11)](src/kwin-x11/src/kcms/screenedges/main.ui) |
@@ -41,7 +41,6 @@ Compare **Keyboard** and **Recent Files** to see how QML and Qt Widgets share th
 
 | Module | Where to use the template |
 | --- | --- |
-| [Quick Settings](src/plasma-desktop/kcms/landingpage/ui/main.qml) | Align the theme, animation speed and click behaviour groups. Give previews their own row. |
 | [Date & Time](src/plasma-desktop/kcms/dateandtime/dateandtime.ui) | Group automatic time and time entry. Leave the calendar, clock and zone map at their natural sizes. |
 | [Wallpaper](src/plasma-workspace/kcms/wallpaper/ui/main.qml) | Align the wallpaper type and compatible plugin options. Keep the image chooser wide. |
 

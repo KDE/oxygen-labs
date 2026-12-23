@@ -17,28 +17,52 @@ import org.kde.kcmutils as KCMUtils
 
 import org.kde.plasma.landingpage.kcm
 
-import org.kde.plasma.core as PlasmaCore
+import "qrc:/oxygen/forms" as Oxygen
 
-KCMUtils.SimpleKCM {
+Oxygen.SettingsForm {
     id: root
 
-    implicitWidth: Kirigami.Units.gridUnit * 44
-    implicitHeight: Kirigami.Units.gridUnit * 33
+    component PageGrid: GridLayout {
+        Layout.fillWidth: true
+        columns: root.formMetrics.fieldSpace < root.formMetrics.threeColumns ? 1 : 2
+        uniformCellWidths: true
+        columnSpacing: root.formMetrics.fieldGap
+        rowSpacing: root.formMetrics.rowGap
+    }
+
+    component PageButton: QQC2.Button {
+        required property string kcmId
+        readonly property var pageAction: kcm.kcmAction(kcmId)
+        Layout.fillWidth: true
+        visible: !!pageAction
+        enabled: pageAction?.enabled ?? false
+        text: pageAction?.text ?? ""
+        onClicked: pageAction.trigger()
+    }
 
     Kirigami.Form {
+        settingsMetrics: root.formMetrics
+
         Kirigami.FormGroup {
+            title: i18nc("@title:group", "Appearance")
+
             Kirigami.FormEntry {
-                title: i18nc("@title:group for light/dark quick switch", "Theme:")
+                fullWidth: true
                 contentItem: RowLayout {
-                    Layout.alignment: Qt.AlignCenter
-                    spacing: Kirigami.Units.largeSpacing
+                    Layout.fillWidth: true
+                    spacing: root.formMetrics.columnGap
+                    Accessible.role: Accessible.Grouping
+                    Accessible.name: i18nc("@title:group for light/dark quick switch", "Theme:")
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                    }
 
                     QQC2.ButtonGroup { id: themeGroup }
 
                     LookAndFeelBox {
                         id: lightLookAndFeelBox
-
-                        Layout.alignment: Qt.AlignTop
 
                         packageId: kcm.globalsSettings.defaultLightLookAndFeel
                         variant: LookAndFeel.Variant.Light
@@ -63,8 +87,6 @@ KCMUtils.SimpleKCM {
                     LookAndFeelBox {
                         id: darkLookAndFeelBox
 
-                        Layout.alignment: Qt.AlignTop
-
                         packageId: kcm.globalsSettings.defaultDarkLookAndFeel
                         variant: LookAndFeel.Variant.Dark
 
@@ -87,8 +109,6 @@ KCMUtils.SimpleKCM {
 
                     LookAndFeelBox {
                         id: automaticLookAndFeelBox
-
-                        Layout.alignment: Qt.AlignTop
 
                         popupEnabled: false
 
@@ -124,38 +144,24 @@ KCMUtils.SimpleKCM {
                         QQC2.ToolTip.visible: automaticLookAndFeelBox.hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                    }
                 }
             }
 
-            Kirigami.FormSeparator {}
-
             Kirigami.FormEntry {
-                title: i18nc("@title:group translate as short as possible", "More appearance settings:")
-                contentItem: RowLayout {
-                    id: appearanceButtonsRow
-
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-
-                    MostUsedIcon {
-                        id: wallpaperKCMButton
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 50 // 50% of the available width
-                        kcmId: "kcm_wallpaper"
-                        visible: kcmAction !== null
-                    }
-
-                    MostUsedIcon {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 50 // 50% of the available width
-                        kcmId: "kcm_lookandfeel"
-                        visible: kcmAction !== null
-                    }
+                contentItem: PageGrid {
+                    PageButton { kcmId: "kcm_wallpaper" }
+                    PageButton { kcmId: "kcm_lookandfeel" }
                 }
             }
         }
 
         Kirigami.FormGroup {
+            title: i18nc("@title:group", "Behavior")
+
             Kirigami.FormEntry {
                 title: slider.Accessible.name
                 contentItem: ColumnLayout {
@@ -206,6 +212,8 @@ KCMUtils.SimpleKCM {
                     }
 
                     RowLayout {
+                        Layout.maximumWidth: slider.width
+                        Layout.fillWidth: true
                         QQC2.Label {
                             text: i18nc("Animation speed", "Slow")
                             textFormat: Text.PlainText
@@ -250,7 +258,6 @@ KCMUtils.SimpleKCM {
                 subtitle: singleClick.Accessible.description
                 contentItem: QQC2.RadioButton {
                     id: singleClick
-                    Layout.topMargin: Kirigami.Units.mediumSpacing
                     text: i18nc("part of a sentence: 'Clicking files or folders opens them'", "Opens them")
                     checked: kcm.globalsSettings.singleClick
                     onToggled: kcm.globalsSettings.singleClick = true
@@ -265,36 +272,18 @@ KCMUtils.SimpleKCM {
                 }
             }
 
-            Kirigami.FormSeparator {}
-
-            Kirigami.FormAction {
-                title: i18nc("@title:group translate as short as possible", "More behavior settings:")
-                action: Kirigami.Action {
-                    readonly property PlasmaCore.Action kcmAction: kcm.kcmAction("kcm_workspace")
-                    fromQAction: kcmAction
-                    onTriggered: kcmAction.trigger();
-                }
+            Kirigami.FormEntry {
+                contentItem: PageButton { kcmId: "kcm_workspace" }
             }
         }
 
         Kirigami.FormGroup {
+            title: i18nc("@title:group", "Most Used Pages")
             visible: recentlyUsedRepeater.count > 0
 
             Kirigami.FormEntry {
-                title: i18nc("@title:group for grid of buttons opening kcms", "Most used pages:")
-                contentItem: GridLayout {
+                contentItem: PageGrid {
                     id: mostUsedGrid
-
-                    Layout.fillWidth: true
-                    rows: 3
-                    columns: 2
-                    rowSpacing: Kirigami.Units.smallSpacing
-                    columnSpacing: Kirigami.Units.smallSpacing
-
-                    Kirigami.SizeGroup {
-                        id: mostUsedPagesSizeGroup
-                        mode: Kirigami.SizeGroup.Width
-                    }
 
                     Repeater {
                         id: recentlyUsedRepeater
@@ -315,7 +304,6 @@ KCMUtils.SimpleKCM {
                                 // No, it doesn't work as a binding on children list.
                                 mostUsedGrid.Kirigami.FormData.buddyFor = item;
                             }
-                            mostUsedPagesSizeGroup.items.push(item);
                         }
                     }
                 }

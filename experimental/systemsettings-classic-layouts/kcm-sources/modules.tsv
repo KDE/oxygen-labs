@@ -15,6 +15,7 @@ kcm_animations	Sectioned forms	Animations	SimpleKCM	kwin	src/kwin/src/kcms/anima
 kcm_animations_x11	Sectioned forms	Animations (X11)	SimpleKCM	kwin-x11	src/kwin-x11/src/kcms/animations	src/kwin-x11/src/kcms/animations/ui/main.qml	plasma/kcms/systemsettings/kcm_animations_x11.so
 kcm_kwinxwayland	Sectioned forms	Legacy X11 App Support	SimpleKCM	kwin	src/kwin/src/kcms/xwayland	src/kwin/src/kcms/xwayland/ui/main.qml	plasma/kcms/systemsettings/kcm_kwinxwayland.so
 kcm_feedback	Sectioned forms	User Feedback	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/feedback	src/plasma-workspace/kcms/feedback/ui/main.qml	plasma/kcms/systemsettings/kcm_feedback.so
+kcm_kwallet	Sectioned forms	KDE Wallet	SimpleKCM	kwalletmanager	src/kwalletmanager/src/kcm	src/kwalletmanager/src/kcm/ui/main.qml	plasma/kcms/systemsettings/kcm_kwallet.so
 kcm_kwallet5	Sectioned forms	KDE Wallet	Qt Widgets	kwalletmanager	src/kwalletmanager/src/konfigurator	src/kwalletmanager/src/konfigurator/walletconfigwidget.ui	plasma/kcms/systemsettings_qwidgets/kcm_kwallet5.so
 kcm_desktoppaths	Repeated fields	Locations	SimpleKCM	plasma-desktop	src/plasma-desktop/kcms/desktoppaths	src/plasma-desktop/kcms/desktoppaths/ui/main.qml	plasma/kcms/systemsettings/kcm_desktoppaths.so
 kcm_fonts	Repeated fields	Fonts	SimpleKCM	plasma-workspace	src/plasma-workspace/kcms/fonts	src/plasma-workspace/kcms/fonts/ui/main.qml	plasma/kcms/systemsettings/kcm_fonts.so

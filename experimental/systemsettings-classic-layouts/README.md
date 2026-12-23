@@ -33,7 +33,7 @@ were confusing and when you lost your place.
 
 The second experiment is visual consistency. Open **KCM Stack** with
 `./kcm-sources/preview --forms`, then resize the window. Across
-[43 adapted modules](kcm-sources/FORM-REVIEW.md), compare how labels wrap,
+[44 adapted modules](kcm-sources/FORM-REVIEW.md), compare how labels wrap,
 how fields line up and where narrow forms switch to a single column.
 The [shared templates](kcm-sources/README.md) cover Qt Quick and Qt Widgets.
 In the app, short forms leave about twice as much space below the

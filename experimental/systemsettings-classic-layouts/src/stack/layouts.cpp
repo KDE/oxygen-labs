@@ -21,7 +21,7 @@ const QList<LayoutGroup> groups {
     } },
     { FormFit::Adapted, u"Sectioned forms"_s, {
         u"kcm_mouse"_s, u"kcm_touchpad"_s, u"kcm_workspace"_s, u"kcm_notifications"_s, u"kcm_animations"_s,
-        u"kcm_animations_x11"_s, u"kcm_kwinxwayland"_s, u"kcm_feedback"_s, u"kcm_kwallet5"_s
+        u"kcm_animations_x11"_s, u"kcm_kwinxwayland"_s, u"kcm_feedback"_s, u"kcm_landingpage"_s, u"kcm_kwallet"_s, u"kcm_kwallet5"_s
     } },
     { FormFit::Adapted, u"Repeated fields"_s, {
         u"kcm_desktoppaths"_s, u"kcm_fonts"_s, u"kcm_componentchooser"_s
@@ -48,7 +48,7 @@ const QList<LayoutGroup> groups {
         u"kcm_kwintabbox"_s, u"kcm_kwintabbox_x11"_s, u"kwincompositing"_s, u"kcm_mobile_hotspot"_s, u"kcm_mobile_power"_s
     } },
     { FormFit::Page, u"Visual settings"_s, {
-        u"kcm_landingpage"_s, u"kcm_clock"_s, u"kcm_wallpaper"_s
+        u"kcm_clock"_s, u"kcm_wallpaper"_s
     } },
     { FormFit::Page, u"Search providers"_s, {
         u"kcm_webshortcuts"_s

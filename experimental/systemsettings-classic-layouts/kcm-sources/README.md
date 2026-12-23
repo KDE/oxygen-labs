@@ -11,23 +11,27 @@ files in this checkout and uses the installed KDE libraries. Try
 `./preview --stack --forms` alongside it to compare with the desktop.
 **Changes in live controls can affect the real desktop immediately.**
 
-[Review all 118 modules in preview order](FORM-REVIEW.md). The first 43 use the template, followed by 14 page candidates and 22 detail candidates. The remaining 39 are grouped separately. Choose a group in **All layouts**, or run `./kcm-sources/preview --forms --candidates` from the project directory to compare the first 79. Use `--candidates` alone for the 36 prospective modules.
+[Review all 118 modules in preview order](FORM-REVIEW.md). The first 44 use the template, followed by 13 page candidates and 22 detail candidates. The remaining 39 are grouped separately. Choose a group in **All layouts**, or run `./kcm-sources/preview --forms --candidates` from the project directory to compare the first 79. Use `--candidates` alone for the 35 prospective modules.
 
 The [source index](INDEX.md) and [15 original layout groups](by-layout/) retain the source snapshot order. Each shortcut leads to a module folder in [src](src/). Files stay in their original project structure so they can be rebuilt. A shared file has a single editable copy.
 
 ## Shared form template
 
-[FormMetrics.qml](templates/FormMetrics.qml) defines the same columns for eight layout groups. The 31 QML modules keep their existing controls and bindings. Simple pages inherit [SettingsForm.qml](templates/SettingsForm.qml) and pass `settingsMetrics: root.formMetrics` into their Kirigami forms. Add an optional section heading to the same form. The 12 Qt Widgets modules in [widgets.txt](templates/widgets.txt) use [the native adapter](../src/stack/widgetform.cpp) to read the same metrics.
+[FormMetrics.qml](templates/FormMetrics.qml) defines the same columns for eight layout groups. The 32 QML modules in the original snapshot keep their existing controls and bindings. Simple pages inherit [SettingsForm.qml](templates/SettingsForm.qml) and pass `settingsMetrics: root.formMetrics` into their Kirigami forms. Add an optional section heading to the same form. The 12 Qt Widgets modules in [widgets.txt](templates/widgets.txt) use [the native adapter](../src/stack/widgetform.cpp) to read the same metrics.
 
-With a wide window, right-aligned labels wrap at 10 grid units (180 logical pixels on this desktop). A single large spacing separates the label end and the field start. Controls line up across pages at 37% of a centred content area up to 40 units wide. The control column always leaves room for the label and gap. At content widths below 28 units, all groups place the labels above their fields. Rows can grow to fit the text. [KDE layout guidance](https://develop.kde.org/hig/layout_and_nav/) informed the spacing. The limit is a local design choice based on the widths of 59 English labels.
+In wide windows, controls start one third of the way across the centred content area, which is at most 40 grid units wide. Labels and headings use the whole column to the left, with one large spacing before the controls. The label column keeps at least 10 grid units (180 logical pixels on this desktop). At content widths below 28 units, all groups place the labels above their fields. Rows can grow to fit the text. [KDE layout guidance](https://develop.kde.org/hig/layout_and_nav/) informed the spacing. The limit is a local design choice based on the widths of 59 English labels.
+
+KDE Wallet has two versions of the same form. The [Kirigami layout](src/kwalletmanager/src/kcm/ui/main.qml) uses the QML from the installed KWalletManager 26.12.0 module (`kcm_kwallet`). The plugin supplies the New Wallet dialog. The 26.08 snapshot still uses the Qt Widgets adapter for `kcm_kwallet5`.
 
 ### Section headings
+
+In QML forms, `formMetrics.sectionLine` supplies the separator after a title. The active Qt Quick Controls style supplies the menu separator. To override it on one page, set `formMetrics.sectionLine: Kirigami.Separator { weight: Kirigami.Separator.Weight.Light }` on the settings form. The heading sets the width and centres the separator’s implicit height on the last text baseline.
 
 In the local KCM Stack, every module starts with its name in the shared section style. The name uses the same font, label width, top padding and baseline as the sections inside a form. Long names wrap. Narrow layouts put the name on the left. **Separators** hides or restores these page titles together with the layout group names. The controls inside the module and their own section headings stay in place.
 
 The stack draws the name outside the live module so an exported PNG can show it even when the controls are masked. The installed layout comparison keeps its small page labels.
 
-[FormHeading.qml](templates/FormHeading.qml) aligns a section title with the right edge of the labels and draws lines on both sides at the final text baseline. Each side uses the same column gap. Use a short translated `FormGroup.title` or `FormData.label` to name each section. A group without a title still has a centred rule as a fallback. In stacked layouts the title starts at the left margin, and the rule occupies the remaining space. A plain spacer stays empty. This applies to both Kirigami forms and the flat groups in the native adapter. The **Separators** toolbar switch controls the boundaries between pages independently.
+[FormHeading.qml](templates/FormHeading.qml) aligns a section title with the right edge of the labels and starts the separator after the title at the final text baseline. Use a short translated `FormGroup.title` or `FormData.label` to name each section. A group without a title still has a centred rule as a fallback. In stacked layouts the title starts at the left margin, and the rule occupies the remaining space. A plain spacer stays empty. This applies to both Kirigami forms and the flat groups in the native adapter. The **Separators** toolbar switch controls the boundaries between pages independently.
 
 ### Nested options
 
@@ -67,7 +71,7 @@ The [Qt Widgets adaptations](../src/stack/panelform.cpp) reuse the original cont
 
 Use **Interact** to switch tabs and operate live controls. Some actions can change the desktop immediately. Turn it off to drag guides. Exported images use freshly loaded modules on their initial tabs and preserve the privacy masks.
 
-To compare the 43 modules in the same order, run these two commands in separate terminals from the project directory.
+To compare the 44 modules in the same order, run these two commands in separate terminals from the project directory.
 
 ```bash
 ./preview --stack --forms --no-kirigami-backgrounds

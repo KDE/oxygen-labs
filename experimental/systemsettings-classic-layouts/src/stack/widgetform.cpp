@@ -14,7 +14,6 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPainter>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QRadioButton>
@@ -34,50 +33,13 @@ QFont sectionFont(QFont font, const QObject *metrics)
     const auto scale = metrics->property("sectionFontScale").toReal();
     if (font.pointSizeF() > 0)
         font.setPointSizeF(font.pointSizeF() * scale);
-    else if (font.pixelSize() > 0 && metrics->property("stackPreview").toBool())
+    else if (font.pixelSize() > 0)
         font.setPixelSize(qRound(font.pixelSize() * scale));
     font.setWeight(static_cast<QFont::Weight>(metrics->property("sectionFontWeight").toInt()));
     return font;
 }
 
 namespace {
-// Keep the full label column available for the leading line. The label's
-// contents margins still constrain the text to the normal wrapping width.
-class SectionCaption final : public QLabel
-{
-public:
-    using QLabel::QLabel;
-    int gap = 0;
-
-protected:
-    void paintEvent(QPaintEvent *event) override
-    {
-        QLabel::paintEvent(event);
-        if (!(alignment() & Qt::AlignRight))
-            return;
-
-        int advance = fontMetrics().horizontalAdvance(text());
-        if (advance > contentsRect().width()) {
-            QTextLayout layout(text(), font());
-            QTextOption option;
-            option.setWrapMode(QTextOption::WordWrap);
-            layout.setTextOption(option);
-            layout.beginLayout();
-            for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
-                line.setLineWidth(contentsRect().width());
-                advance = qRound(line.horizontalAdvance());
-            }
-            layout.endLayout();
-        }
-        const int length = width() - advance - gap;
-        if (length > 0) {
-            auto ink = palette().color(QPalette::WindowText);
-            ink.setAlphaF(0.10);
-            QPainter(this).fillRect(0, height() - fontMetrics().descent(), length, 1, ink);
-        }
-    }
-};
-
 // Read the same width-dependent metrics as SettingsForm.qml. Account for
 // group boxes, tabs and nested layouts when positioning the native fields.
 class WidgetForm final : public QObject
@@ -100,7 +62,7 @@ public:
             page->setProperty("oxygenFormTab", true);
         const auto addHeading = [this, page](QVBoxLayout *box, int index, QWidget *content, const QString &title) {
             auto *row = new QHBoxLayout;
-            auto *caption = new SectionCaption(title);
+            auto *caption = new QLabel(title);
             caption->setTextFormat(Qt::PlainText);
             caption->setWordWrap(true);
             caption->setFont(sectionFont(page->font(), this->metrics));
@@ -687,8 +649,6 @@ private:
             const auto area = parent->layout()->contentsRect();
             const int origin = parent->mapTo(page, area.topLeft()).x();
             const int textWidth = narrow ? qMin(space, caption->fontMetrics().horizontalAdvance(caption->text()) + 1) : labelArea;
-            caption->gap = gap;
-            caption->setContentsMargins(narrow ? 0 : labelArea - labelWidth, 0, 0, 0);
             caption->setFixedWidth(textWidth);
             caption->setAlignment(Qt::AlignBottom | (narrow ? Qt::AlignLeft : Qt::AlignRight));
             caption->setEnabled(group->isEnabled());
@@ -766,7 +726,7 @@ private:
     struct Heading {
         QWidget *group;
         QHBoxLayout *row;
-        SectionCaption *caption;
+        QLabel *caption;
         QWidget *rule;
     };
     QList<Heading> headings;

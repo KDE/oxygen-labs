@@ -58,9 +58,6 @@ public:
         text.draw(&painter, QPointF());
         ink.setAlphaF(.10);
         if (start > 0) {
-            const int leading = value("labelArea") - advance - gap;
-            if (leading > 0)
-                painter.fillRect(0, base, leading, 1, ink);
             painter.fillRect(start, base, end - start, 1, ink);
         } else if (text.lineCount() == 1 && end - advance - gap >= value("unit")) {
             painter.fillRect(advance + gap, base, end - advance - gap, 1, ink);
@@ -83,7 +80,6 @@ private:
             return *text;
         const bool stacked = metrics->property("stacked").toBool();
         const int size = value(stacked ? "contentWidth" : "labelWidth");
-        const int x = stacked ? 0 : value("labelArea") - size;
         text = std::make_shared<QTextLayout>(title, sectionFont(qApp->font(), metrics.get()));
         QTextOption options;
         options.setAlignment(stacked ? Qt::AlignLeft : Qt::AlignRight);
@@ -94,7 +90,7 @@ private:
         qreal y = value("sectionTopPadding");
         for (auto line = text->createLine(); line.isValid(); line = text->createLine()) {
             line.setLineWidth(size);
-            line.setPosition(QPointF(x, y));
+            line.setPosition(QPointF(0, y));
             y += line.height();
         }
         text->endLayout();

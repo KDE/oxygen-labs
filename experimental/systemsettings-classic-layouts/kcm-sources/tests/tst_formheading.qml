@@ -13,7 +13,9 @@ Item {
     Oxygen.FormHeading { id: fieldLabel; level: 5; visible: false }
 
     ColumnLayout {
-        width: formMetrics.contentWidth
+        id: form
+        property int scrollbarWidth: 0
+        width: formMetrics.contentWidth - scrollbarWidth
         Oxygen.FormHeading {
             id: heading
             Layout.fillWidth: true
@@ -21,6 +23,11 @@ Item {
             level: 3
             text: "Session Restore"
         }
+    }
+
+    Component {
+        id: alternateLine
+        Item { implicitHeight: 6 }
     }
 
     TestCase {
@@ -34,39 +41,62 @@ Item {
             compare(heading.topPadding, formMetrics.sectionTopPadding);
             compare(fieldLabel.topPadding, reference.topPadding);
             formMetrics.stackPreview = false;
-            compare(heading.font.pointSize, reference.font.pointSize);
-            compare(heading.font.weight, reference.font.weight);
+            compare(heading.font.weight, Font.Light);
+            fuzzyCompare(heading.font.pointSize, reference.font.pointSize * 1.4, 0.01);
             compare(heading.topPadding, reference.topPadding);
+            compare(fieldLabel.font.weight, Font.Normal);
             formMetrics.stackPreview = true;
+        }
+
+        function test_lineStyle() {
+            const rule = findChild(heading, "sectionRule");
+            page.width = 50 * formMetrics.unit;
+            heading.text = "Session Restore";
+            const original = formMetrics.sectionLine;
+            formMetrics.sectionLine = alternateLine;
+            tryCompare(rule, "height", 6);
+            compare(rule.y + 3, Math.round(heading.lastBaseline));
+            formMetrics.sectionLine = original;
+        }
+
+        function test_sharedColumns() {
+            const metrics = formMetrics;
+            page.width = 50 * metrics.unit;
+            compare(metrics.controlOffset, Math.round(metrics.contentWidth / 3));
+            compare(metrics.labelWidth, metrics.controlOffset - metrics.columnGap);
+            compare(heading.leftPadding, 0);
+            page.width = 30 * metrics.unit;
+            compare(metrics.labelWidth, 10 * metrics.unit);
+            page.width = 29 * metrics.unit;
+            compare(metrics.controlOffset, 0);
+            compare(metrics.labelWidth, 0);
+            page.width = 50 * metrics.unit;
         }
 
         function test_alignment() {
             const rule = findChild(heading, "sectionRule");
-            const leading = findChild(heading, "leadingRule");
-            verify(rule && leading);
+            verify(rule);
+            verify(!findChild(heading, "leadingRule"));
             tryCompare(heading, "width", formMetrics.contentWidth);
             compare(heading.width - heading.rightPadding, formMetrics.labelArea);
             compare(heading.horizontalAlignment, Text.AlignRight);
             compare(rule.x, formMetrics.controlOffset);
             compare(rule.width, formMetrics.fieldSpace);
             verify(rule.visible);
-            compare(rule.y, Math.round(heading.baselineOffset));
-            verify(leading.visible);
-            compare(leading.y, rule.y);
-            compare(leading.x, 0);
-            compare(formMetrics.labelArea - Math.round(heading.contentWidth) - leading.width,
-                    rule.x - formMetrics.labelArea);
+            compare(rule.y, Math.round(heading.baselineOffset) - Math.floor(rule.height / 2));
+            form.scrollbarWidth = 14;
+            tryCompare(heading, "width", formMetrics.contentWidth - form.scrollbarWidth);
+            compare(heading.width - heading.rightPadding, formMetrics.labelArea);
+            compare(rule.x, formMetrics.controlOffset);
+            form.scrollbarWidth = 0;
             heading.text = "A longer section heading that wraps within the label column";
             tryVerify(() => heading.lineCount > 1);
             compare(rule.x, formMetrics.controlOffset);
             tryVerify(() => rule.y > heading.baselineOffset);
             tryVerify(() => rule.y < heading.height);
-            compare(leading.y, rule.y);
-            verify(heading.lastLineWidth > 0);
-            compare(leading.width + Math.round(heading.lastLineWidth) + formMetrics.columnGap, formMetrics.labelArea);
+            compare(rule.width, formMetrics.fieldSpace);
             heading.text = "";
             tryCompare(heading, "topPadding", 0);
-            tryCompare(leading, "visible", false);
             tryCompare(rule, "visible", true);
             compare(rule.x, formMetrics.controlOffset);
             compare(rule.width, formMetrics.fieldSpace);
@@ -77,8 +107,7 @@ Item {
             heading.text = "General";
             tryVerify(() => rule.x > heading.contentWidth);
             compare(heading.horizontalAlignment, Text.AlignLeft);
-            verify(!leading.visible);
-            tryCompare(rule, "y", Math.round(heading.baselineOffset));
+            tryCompare(rule, "y", Math.round(heading.baselineOffset) - Math.floor(rule.height / 2));
             compare(rule.x + rule.width, formMetrics.fieldSpace);
         }
     }
