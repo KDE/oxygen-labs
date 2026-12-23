@@ -58,7 +58,8 @@ public:
         text.draw(&painter, QPointF());
         ink.setAlphaF(.10);
         if (start > 0) {
-            painter.fillRect(start, base, end - start, 1, ink);
+            const int rule = qRound(last.width()) + gap;
+            painter.fillRect(rule, base, end - rule, 1, ink);
         } else if (text.lineCount() == 1 && end - advance - gap >= value("unit")) {
             painter.fillRect(advance + gap, base, end - advance - gap, 1, ink);
         }
@@ -79,8 +80,10 @@ private:
         if (text)
             return *text;
         const bool stacked = metrics->property("stacked").toBool();
-        const int size = value(stacked ? "contentWidth" : "labelWidth");
-        text = std::make_shared<QTextLayout>(title, sectionFont(qApp->font(), metrics.get()));
+        const auto font = sectionFont(qApp->font(), metrics.get());
+        const int size = stacked ? value("contentWidth")
+            : qBound(value("labelWidth"), qCeil(QFontMetricsF(font).horizontalAdvance(title)), value("maximumHeadingWidth"));
+        text = std::make_shared<QTextLayout>(title, font);
         QTextOption options;
         options.setAlignment(stacked ? Qt::AlignLeft : Qt::AlignRight);
         options.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);

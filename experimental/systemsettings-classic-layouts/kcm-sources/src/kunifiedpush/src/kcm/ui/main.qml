@@ -109,6 +109,12 @@ Oxygen.SettingsList {
                     settingsMetrics: root.formMetrics
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.largeSpacing
+
+                    Item {
+                        Kirigami.FormData.isSection: true
+                        Kirigami.FormData.label: i18nc("@title:group", "Provider")
+                    }
+
                     QQC2.ComboBox {
                         id: pushProviderBox
                         Kirigami.FormData.label: i18n("Push provider:")

@@ -26,6 +26,8 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 QFont sectionFont(QFont font, const QObject *metrics)
@@ -78,10 +80,8 @@ public:
             // The label ends at the bottom of the row. Lift the one-pixel
             // rule by the descent so it meets the last baseline.
             auto *line = new QVBoxLayout;
-            line->setSpacing(0);
-            line->addStretch();
-            line->addWidget(rule);
-            line->addSpacing(qMax(0, caption->fontMetrics().descent() - 1));
+            line->setContentsMargins(0, 0, 0, qMax(0, caption->fontMetrics().descent() - 1));
+            line->addWidget(rule, 0, Qt::AlignBottom);
             row->addLayout(line, 1);
             box->insertLayout(index, row);
             headings.append({content, row, caption, rule});
@@ -229,6 +229,37 @@ public:
                 }
                 for (auto *box : page->findChildren<QGroupBox *>(Qt::FindDirectChildrenOnly))
                     box->installEventFilter(this);
+            }
+        }
+        // Only adapted forms need an opening section. Keep an existing
+        // first group title and skip over any leading layout spacers.
+        auto *outer = page->layout();
+        int first = 0;
+        while (first < outer->count() && outer->itemAt(first)->spacerItem())
+            ++first;
+        const bool startsWithHeading = std::any_of(headings.cbegin(), headings.cend(), [&](const auto &heading) {
+            return first < outer->count() && outer->itemAt(first)->layout() == heading.row;
+        });
+        if (first < outer->count() && !startsWithHeading && !tabs && !testPictures) {
+            QString title = i18nc("@title:group", "General");
+            if (id == u"classic_group")
+                title = i18nc("@title:group", "Common settings");
+            else if (id == u"kcm_proxy")
+                title = i18nc("@title:group", "Configuration");
+            else if (id == u"kcm_recentFiles")
+                title = i18nc("@title:group", "History");
+            else if (id == u"kcm_spellchecking")
+                title = i18nc("@title:group", "Language");
+            if (auto *box = qobject_cast<QVBoxLayout *>(outer)) {
+                addHeading(box, first, page, title);
+            } else if (!outer->menuBar()) {
+                // Use the layout's reserved top slot without renumbering
+                // rows in a native grid or form.
+                auto *header = new QWidget(page);
+                auto *box = new QVBoxLayout(header);
+                box->setContentsMargins(0, metrics->property("columnGap").toInt(), 0, 0);
+                addHeading(box, 0, page, title);
+                outer->setMenuBar(header);
             }
         }
         if (QCoreApplication::applicationName() != u"oxygen-kcm-stack") {
@@ -643,12 +674,14 @@ private:
         const int labelWidth = metrics->property("labelWidth").toInt();
         const int labelArea = metrics->property("labelArea").toInt();
         const int space = metrics->property("fieldSpace").toInt();
+        const int maxTitle = metrics->property("maximumHeadingWidth").toInt();
         for (const auto &[group, row, caption, rule] : std::as_const(headings)) {
-            auto *parent = group->parentWidget();
+            auto *parent = row->parentWidget();
             parent->layout()->activate();
             const auto area = parent->layout()->contentsRect();
             const int origin = parent->mapTo(page, area.topLeft()).x();
-            const int textWidth = narrow ? qMin(space, caption->fontMetrics().horizontalAdvance(caption->text()) + 1) : labelArea;
+            const int advance = qCeil(QFontMetricsF(caption->font()).horizontalAdvance(caption->text()));
+            const int textWidth = narrow ? qMin(space, advance + 1) : qBound(labelArea, advance, maxTitle);
             caption->setFixedWidth(textWidth);
             caption->setAlignment(Qt::AlignBottom | (narrow ? Qt::AlignLeft : Qt::AlignRight));
             caption->setEnabled(group->isEnabled());
@@ -664,7 +697,7 @@ private:
             }
             row->setContentsMargins(qMax(0, start - origin - (narrow ? 0 : labelArea + gap)), above,
                 qMax(0, origin + area.width() - start - space), 0);
-            if (choices && group->layout())
+            if (choices && group != page && group->layout())
                 group->layout()->setContentsMargins(qMax(0, start - origin - group->contentsMargins().left()), 0, 0, 0);
         }
         for (auto *form : page->findChildren<QFormLayout *>()) {

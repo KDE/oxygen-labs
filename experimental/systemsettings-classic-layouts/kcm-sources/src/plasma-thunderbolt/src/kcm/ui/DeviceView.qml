@@ -53,6 +53,12 @@ Oxygen.SettingsForm {
 
         Kirigami.FormLayout {
             settingsMetrics: page.formMetrics
+
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Device details")
+            }
+
             QQC2.Label {
                 text: page.evalTrigger, (page.device?.vendor ?? "")
                 Kirigami.FormData.label: i18n("Vendor:")

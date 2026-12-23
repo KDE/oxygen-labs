@@ -33,6 +33,11 @@ Oxygen.SettingsForm {
 
             twinFormLayouts: separatorLayout
 
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Speed")
+            }
+
             // We want to show the slider in a logarithmic way. ie
             // move from 4x, 3x, 2x, 1x, 0.5x, 0.25x, 0.125x
             // 0 is a special case, which means "instant speed / no animations"

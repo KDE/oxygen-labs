@@ -62,11 +62,14 @@ Item {
         function test_sharedColumns() {
             const metrics = formMetrics;
             page.width = 50 * metrics.unit;
-            compare(metrics.controlOffset, Math.round(metrics.contentWidth / 3));
+            compare(metrics.controlOffset, 9 * metrics.unit + metrics.columnGap);
             compare(metrics.labelWidth, metrics.controlOffset - metrics.columnGap);
             compare(heading.leftPadding, 0);
+            page.width = 44 * metrics.unit;
+            compare(metrics.inset + metrics.controlOffset, 10 * metrics.unit + metrics.columnGap);
+            compare(metrics.fieldSpace, metrics.largeWidth);
             page.width = 30 * metrics.unit;
-            compare(metrics.labelWidth, 10 * metrics.unit);
+            compare(metrics.labelWidth, 9 * metrics.unit);
             page.width = 29 * metrics.unit;
             compare(metrics.controlOffset, 0);
             compare(metrics.labelWidth, 0);
@@ -89,12 +92,17 @@ Item {
             compare(heading.width - heading.rightPadding, formMetrics.labelArea);
             compare(rule.x, formMetrics.controlOffset);
             form.scrollbarWidth = 0;
-            heading.text = "A longer section heading that wraps within the label column";
+            heading.text = "A longer section heading";
+            tryVerify(() => rule.x > formMetrics.controlOffset);
+            tryCompare(heading, "lineCount", 1);
+            compare(rule.x + rule.width, formMetrics.controlOffset + formMetrics.fieldSpace);
+            verify(rule.x >= heading.contentWidth + formMetrics.columnGap);
+            heading.text = "A very long translated section heading ".repeat(5);
             tryVerify(() => heading.lineCount > 1);
-            compare(rule.x, formMetrics.controlOffset);
+            compare(rule.x, formMetrics.maximumHeadingWidth + formMetrics.columnGap);
             tryVerify(() => rule.y > heading.baselineOffset);
             tryVerify(() => rule.y < heading.height);
-            compare(rule.width, formMetrics.fieldSpace);
+            compare(rule.width, formMetrics.unit);
             heading.text = "";
             tryCompare(heading, "topPadding", 0);
             tryCompare(rule, "visible", true);

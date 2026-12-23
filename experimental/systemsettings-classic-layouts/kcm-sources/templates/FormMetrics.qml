@@ -7,13 +7,11 @@ import org.kde.kirigami.platform as Platform
 QtObject {
     property int pageWidth: 0
     readonly property int unit: Platform.Units.gridUnit
-    readonly property int inset: Math.max(unit, Math.floor((pageWidth - 40 * unit) / 2))
+    readonly property int inset: Math.max(unit, Math.floor((pageWidth - 42 * unit) / 2))
     readonly property int contentWidth: Math.max(0, pageWidth - 2 * inset)
     readonly property bool stacked: contentWidth < 28 * unit
     readonly property int columnGap: Platform.Units.largeSpacing
-    // A ten-unit column holds 56 of 59 sampled labels on one line.
-    readonly property int minimumLabelWidth: 10 * unit
-    readonly property int controlOffset: stacked ? 0 : Math.max(minimumLabelWidth + columnGap, Math.round(contentWidth / 3))
+    readonly property int controlOffset: stacked ? 0 : 9 * unit + columnGap
     readonly property int labelArea: Math.max(0, controlOffset - columnGap)
     readonly property int labelWidth: labelArea
 
@@ -28,6 +26,9 @@ QtObject {
     readonly property int threeColumns: span(3)
     readonly property int largeWidth: span(4)
     readonly property int fieldSpace: Math.max(0, Math.min(largeWidth, contentWidth - controlOffset))
+
+    // A title can borrow field space, leaving at least one unit of rule.
+    readonly property int maximumHeadingWidth: labelArea + Math.max(0, fieldSpace - unit)
 
     // A group of repeated fields can share a column for optional actions.
     // Zero lets each field choose its usual width.

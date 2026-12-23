@@ -39,6 +39,11 @@ Oxygen.SettingsForm {
         settingsMetrics: root.formMetrics
         width: parent.width
 
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Update policy")
+        }
+
         QQC2.RadioButton {
             Kirigami.FormData.label: i18n("Update software:")
             text: i18n("Manually")

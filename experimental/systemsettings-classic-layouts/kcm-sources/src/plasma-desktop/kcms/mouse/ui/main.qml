@@ -59,6 +59,8 @@ Oxygen.SettingsForm {
         enabled: root.device !== null && !!root.backend && root.backend.inputDevices.length > 0
 
         Kirigami.FormGroup {
+            title: i18ndc("kcmmouse", "@title:group", "Device settings")
+
             // Device
             Kirigami.FormEntry {
                 enabled: deviceSelector.count > 1

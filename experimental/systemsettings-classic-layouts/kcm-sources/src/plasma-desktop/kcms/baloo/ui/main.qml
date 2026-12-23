@@ -98,6 +98,8 @@ Oxygen.SettingsList {
             Layout.bottomMargin: Kirigami.Units.largeSpacing * 2
             Layout.fillWidth: true
             Kirigami.FormGroup {
+                title: i18nc("@title:group", "Indexing")
+
                 Kirigami.FormEntry {
                     title: i18nc("@title:group", "Data to index:")
                     contentItem: QQC2.RadioButton {

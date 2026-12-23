@@ -32,6 +32,11 @@ Oxygen.SettingsForm {
         settingsMetrics: root.formMetrics
         id: form
 
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Adapter")
+        }
+
         QQC2.ComboBox {
             id: box
             Kirigami.FormData.label: i18n("Device:")

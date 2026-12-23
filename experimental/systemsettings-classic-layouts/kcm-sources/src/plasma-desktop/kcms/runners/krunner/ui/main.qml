@@ -26,6 +26,11 @@ Oxygen.SettingsForm {
         width: parent.width
         anchors.top: parent.top
 
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Behavior")
+        }
+
         QQC2.ButtonGroup {
             id: positionGroup
         }

@@ -73,6 +73,11 @@ Oxygen.SettingsList {
         Oxygen.ListForm {
             settingsMetrics: root.formMetrics
 
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Hardware")
+            }
+
             QQC2.ComboBox {
                 id: keyboardModelComboBox
                 Layout.preferredWidth: root.formMetrics.threeColumns

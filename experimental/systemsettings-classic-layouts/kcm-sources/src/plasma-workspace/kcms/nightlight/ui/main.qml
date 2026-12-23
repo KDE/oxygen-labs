@@ -30,7 +30,7 @@ Oxygen.SettingsForm {
     Kirigami.Form {
         settingsMetrics: root.formMetrics
         Kirigami.FormGroup {
-            title: root.formMetrics.stackPreview ? "" : i18nc("@title:group", "Night Light")
+            title: root.formMetrics.stackPreview ? i18nc("@title:group", "Schedule") : i18nc("@title:group", "Night Light")
             Kirigami.FormEntry {
                 contentItem: QQC2.Label {
                     Layout.fillWidth: true

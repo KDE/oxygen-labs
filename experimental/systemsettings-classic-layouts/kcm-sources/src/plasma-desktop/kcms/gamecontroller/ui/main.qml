@@ -58,6 +58,11 @@ Oxygen.SettingsForm {
             settingsMetrics: root.formMetrics
             Layout.fillWidth: true
 
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Controller")
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.Switch {

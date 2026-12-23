@@ -83,6 +83,8 @@ Oxygen.SettingsForm {
         enabled: visible
 
         Kirigami.FormGroup {
+            title: i18ndc("kcm_touchpad", "@title:group", "Device settings")
+
             // Device
             Kirigami.FormEntry {
                 visible: deviceSelector.count > 1

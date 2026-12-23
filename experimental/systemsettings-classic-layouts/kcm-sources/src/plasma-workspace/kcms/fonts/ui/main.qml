@@ -130,6 +130,11 @@ Oxygen.SettingsForm {
     Kirigami.FormLayout {
         settingsMetrics: root.formMetrics
 
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Font selection")
+        }
+
         QtControls.Button {
             id: adjustAllFontsButton
             Layout.preferredWidth: root.formMetrics.mediumWidth

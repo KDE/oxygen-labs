@@ -15,6 +15,8 @@ import org.kde.plasma.kcm.kwinoptions
 
 Kirigami.Form {
     Kirigami.FormGroup {
+        title: i18ndc("kcmkwm", "@title:group", "Focus policy")
+
         Kirigami.FormEntry {
             contentItem: QQC2.ComboBox {
                 id: focusPolicyComboBox

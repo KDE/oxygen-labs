@@ -26,7 +26,7 @@ Oxygen.SettingsForm {
     Kirigami.Form {
         settingsMetrics: root.formMetrics
         Kirigami.FormGroup {
-            title: root.formMetrics.stackPreview ? "" : i18nc("@title:group", "Day-Night Cycle")
+            title: root.formMetrics.stackPreview ? i18nc("@title:group", "Schedule") : i18nc("@title:group", "Day-Night Cycle")
 
             Kirigami.FormEntry {
                 contentItem: QQC2.Label {

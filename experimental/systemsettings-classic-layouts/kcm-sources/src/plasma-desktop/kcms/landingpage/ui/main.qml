@@ -47,17 +47,11 @@ Oxygen.SettingsForm {
             title: i18nc("@title:group", "Appearance")
 
             Kirigami.FormEntry {
-                fullWidth: true
                 contentItem: RowLayout {
                     Layout.fillWidth: true
                     spacing: root.formMetrics.columnGap
                     Accessible.role: Accessible.Grouping
                     Accessible.name: i18nc("@title:group for light/dark quick switch", "Theme:")
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0
-                    }
 
                     QQC2.ButtonGroup { id: themeGroup }
 
@@ -143,10 +137,6 @@ Oxygen.SettingsForm {
                         QQC2.ToolTip.text: i18nc("@info:tooltip 1 is the name of a light global theme, 2 is the name of a dark global theme", "Use “%1” during the day and “%2” at night", lightLookAndFeelBox.text, darkLookAndFeelBox.text)
                         QQC2.ToolTip.visible: automaticLookAndFeelBox.hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0
                     }
                 }
             }

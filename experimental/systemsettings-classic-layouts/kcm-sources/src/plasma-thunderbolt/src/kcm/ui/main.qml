@@ -29,6 +29,12 @@ Oxygen.SettingsList {
     header: ColumnLayout {
         Oxygen.ListForm {
             settingsMetrics: root.formMetrics
+
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Authorization")
+            }
+
             QQC2.Switch {
                 Kirigami.FormData.label: i18nc("@label", "Thunderbolt:")
                 action: toggleAuthModeAction

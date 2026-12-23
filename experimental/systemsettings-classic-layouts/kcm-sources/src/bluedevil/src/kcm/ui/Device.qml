@@ -125,6 +125,11 @@ Oxygen.SettingsForm {
         Kirigami.FormLayout {
             settingsMetrics: root.formMetrics
 
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18nc("@title:group", "Device details")
+            }
+
             Row {
                 spacing: Kirigami.Units.smallSpacing
 

@@ -23,13 +23,26 @@ Controls.Heading {
     readonly property bool inColumn: !!sectionMetrics && !sectionMetrics.stacked
     readonly property bool untitled: !!sectionMetrics && text.length === 0
     readonly property real lastBaseline: baselineOffset + (lineCount > 1 ? contentHeight * (lineCount - 1) / lineCount : 0)
+    // Measure without wrapping or padding, using the same rich text,
+    // mnemonic markup and font rendering as the visible heading.
+    Text {
+        id: titleMetrics
+        font: heading.font
+        visible: false
+        renderType: heading.renderType
+        textFormat: heading.textFormat
+        text: heading.inColumn ? heading.text : ""
+    }
+    readonly property int titleWidth: !inColumn ? 0 : Math.max(sectionMetrics.labelArea,
+        Math.min(Math.ceil(titleMetrics.implicitWidth) + 1, sectionMetrics.maximumHeadingWidth,
+                 width - sectionMetrics.columnGap - sectionMetrics.unit))
     horizontalAlignment: inColumn ? Text.AlignRight : Text.AlignLeft
     wrapMode: Text.Wrap
 
     Layout.minimumHeight: untitled ? sectionMetrics.unit : 0
     Layout.preferredWidth: sectionMetrics ? sectionMetrics.contentWidth : -1
     // A vertical scrollbar can reduce the actual width of the form.
-    rightPadding: inColumn ? Math.max(0, width - sectionMetrics.labelArea) : 0
+    rightPadding: inColumn ? Math.max(0, width - titleWidth) : 0
 
     Component {
         id: plainSeparator
@@ -40,7 +53,7 @@ Controls.Heading {
         objectName: "sectionRule"
         active: !!heading.sectionMetrics
         sourceComponent: heading.untitled ? plainSeparator : heading.sectionMetrics?.sectionLine ?? null
-        x: !active ? 0 : heading.inColumn ? heading.sectionMetrics.controlOffset
+        x: !active ? 0 : heading.inColumn ? heading.titleWidth + heading.sectionMetrics.columnGap
             : heading.untitled ? 0 : Math.ceil(heading.contentWidth) + heading.sectionMetrics.columnGap
         y: heading.untitled ? Math.floor((heading.height - height) / 2) : Math.round(heading.lastBaseline) - Math.floor(height / 2)
         width: !active ? 0 : Math.max(0, Math.min(heading.width,

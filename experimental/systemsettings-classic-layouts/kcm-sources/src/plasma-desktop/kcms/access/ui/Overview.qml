@@ -16,6 +16,11 @@ Kirigami.FormLayout {
     settingsMetrics: Oxygen.FormMetrics { pageWidth: form.width }
     readonly property var zoom: kcm.zoomMagnifierSettings
 
+    Item {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18nc("@title:group", "Common settings")
+    }
+
     QQC2.ComboBox {
         visible: form.vision
         Kirigami.FormData.label: i18nc("@label:listbox", "Zoom:")

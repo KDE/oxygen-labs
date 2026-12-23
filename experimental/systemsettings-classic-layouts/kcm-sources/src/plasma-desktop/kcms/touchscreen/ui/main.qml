@@ -40,6 +40,11 @@ Oxygen.SettingsForm {
 
         visible: combo.count > 0
 
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Device settings")
+        }
+
         QQC2.ComboBox {
             id: combo
             model: kcm.touchscreensModel
