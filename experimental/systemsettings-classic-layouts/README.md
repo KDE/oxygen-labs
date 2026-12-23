@@ -112,7 +112,7 @@ archives from the links above.
 
 ## Explore the layouts
 
-These screenshots show the installed prototype with the Oxygen style,
+These screenshots show the standalone prototype with the Oxygen style,
 colours, icons and window decoration.
 
 Use the menu beside Search in Icon View or Sidebar View to switch layouts.
@@ -128,7 +128,7 @@ file manager and PDF reader. Available controls depend on installed modules
 and hardware.
 
 Choose a row in the side list to open the full settings page. The group
-title stays visible as you scroll. Select it to return to the group's
+icon and title stay visible as you scroll. Select the title to return to the group's
 common settings. **All Settings** or **Alt+Home** returns to the grid.
 
 | Group overview | Individual settings page |
@@ -193,7 +193,7 @@ connections.
 
 The main list has 14 groups. In the second list, headings work the same
 way as in the first. Click a heading or use the arrow keys and press
-**Enter** to open its overview. The pinned title returns to the whole group.
+**Enter** to open its overview. The pinned heading keeps the group icon and returns you to the group overview.
 
 Open **Appearance & Login** and try its three headings. **Desktop Style**
 offers theme, colour and wallpaper controls. **Text & Fonts** has the
