@@ -13,7 +13,7 @@ Item {
         ? width - metrics.inset - metrics.controlOffset - metrics.fieldSpace - metrics.columnGap : 0
     readonly property int size: Math.floor(Math.max(0, Math.min(256, width, height)))
     readonly property bool soften: size > Math.max(freeHeight, sideSpace)
-    readonly property string iconName: typeof oxygenNavigation !== "undefined" && typeof kcm !== "undefined"
+    property string iconName: typeof oxygenNavigation !== "undefined" && typeof kcm !== "undefined"
         ? oxygenNavigation.moduleIconName(kcm) : ""
     clip: true
     visible: size >= 96 && iconName.length > 0

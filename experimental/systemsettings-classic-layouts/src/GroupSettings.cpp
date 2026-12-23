@@ -24,21 +24,16 @@
 #include <QComboBox>
 #include <QDate>
 #include <QDir>
-#include <QFile>
-#include <QFontDialog>
-#include <QFormLayout>
-#include <QPushButton>
 #include <QScreen>
 #include <QSpinBox>
 #include <QStorageInfo>
-#include <QTimeEdit>
 #include <QTimeZone>
 #include <QTreeView>
 #include <QJsonObject>
-#include <QLabel>
 #include <QMetaProperty>
 #include <QPointer>
-#include <QSlider>
+#include <QQmlEngine>
+#include <QQuickWidget>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -48,70 +43,115 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+// A pending value belongs to the overview, not to the underlying KCM.
+// Only user edits in QML write the value. Loading and resetting never
+// trigger a service action.
+class PendingSetting final : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QVariant value MEMBER value WRITE setValue NOTIFY valueChanged)
+    Q_PROPERTY(bool available MEMBER available NOTIFY availableChanged)
+public:
+    explicit PendingSetting(QObject *parent)
+        : QObject(parent)
+    {
+    }
+
+    QPointer<KAbstractConfigModule> backend;
+    QPointer<QObject> target;
+    std::function<QVariant()> read;
+    std::function<bool(const QVariant &)> write;
+    QVariant initial;
+    QVariant value;
+    bool available = true;
+
+    bool dirty() const { return target && available && value != initial; }
+
+    void setValue(QVariant next)
+    {
+        // QML represents a time as a JavaScript Date.
+        if (initial.typeId() == QMetaType::QTime && next.typeId() == QMetaType::QDateTime) {
+            next = next.toDateTime().time();
+        }
+        if (next != value) {
+            value = next;
+            Q_EMIT valueChanged();
+        }
+    }
+
+    void reset(const QVariant &current)
+    {
+        initial = value = current;
+        Q_EMIT valueChanged();
+    }
+
+    void sync(bool current)
+    {
+        if (dirty()) {
+            initial = current;
+            Q_EMIT valueChanged();
+        } else {
+            reset(current);
+        }
+    }
+
+    void setAvailable(bool enabled)
+    {
+        if (available != enabled) {
+            available = enabled;
+            Q_EMIT availableChanged();
+        }
+    }
+
+Q_SIGNALS:
+    void valueChanged();
+    void availableChanged();
+};
+
 // Keep edits local until Apply. The original plugins own validation,
 // persistence and service notifications, just as on their full pages.
 class GroupSettings final : public KCModule
 {
+    Q_OBJECT
 public:
     GroupSettings(QWidget *parent, const QString &name, ModuleView *view, OpenGroupPage openPage, const QString &iconName)
         : KCModule(parent, KPluginMetaData(QJsonObject{{"KPlugin"_L1, QJsonObject{{"Name"_L1, name}, {"Id"_L1, "classic_group"_L1}, {"Icon"_L1, iconName}}}}, u"classic_group"_s))
         , m_view(view)
         , m_openPage(std::move(openPage))
     {
-        setButtons(Apply);
-        auto *layout = new QVBoxLayout(widget());
-        auto *body = new QWidget(widget());
-        auto *form = new QFormLayout(body);
-        m_form = form;
-        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-        if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
-            // The toolbar names the group. Use the same form adapter as the
-            // native settings pages to align labels and controls.
-            layout->addStretch(1);
-            layout->addWidget(body);
-            layout->addStretch(2);
-            return;
-        }
-        form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
-        const int em = widget()->fontMetrics().height();
-        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-        body->setMaximumWidth(27 * em);
-        form->setVerticalSpacing(em / 2);
-        form->setHorizontalSpacing(em * 2 / 3);
-        auto *title = new QLabel(i18n("Common settings"));
-        auto font = title->font();
-        font.setBold(true);
-        title->setFont(font);
-        form->addRow(title);
-        m_titleRows = form->rowCount();
-        layout->addStretch(1);
-        auto *row = new QHBoxLayout;
-        row->addStretch(1);
-        row->addWidget(body, 100);
-        row->addStretch(1);
-        layout->addLayout(row);
-        layout->addStretch(2);
     }
 
     void complete()
     {
-        if (m_form->rowCount() == m_titleRows) {
+        if (m_rows.isEmpty()) {
             for (const auto &page : std::as_const(m_pages)) {
                 action(page, QString(), page.name());
             }
         }
-        if (m_fields.isEmpty()) {
-            setButtons(NoAdditionalButton);
+        setButtons(m_fields.isEmpty() ? NoAdditionalButton : Apply);
+        load();
+
+        auto *layout = new QVBoxLayout(widget());
+        layout->setContentsMargins(0, 0, 0, 0);
+        widget()->setAutoFillBackground(false);
+        auto *form = new QQuickWidget(m_view->qmlEngine().get(), widget());
+        form->setResizeMode(QQuickWidget::SizeRootObjectToView);
+        form->setAttribute(Qt::WA_AlwaysStackOnTop);
+        form->setClearColor(Qt::transparent);
+        form->setInitialProperties({{u"rows"_s, m_rows}, {u"groupIcon"_s, metaData().iconName()}});
+        form->setSource(QUrl(u"qrc:/oxygen/group/GroupOverview.qml"_s));
+        if (!form->rootObject()) {
+            qWarning() << form->errors();
         }
+        layout->addWidget(form);
+        widget()->setFocusProxy(form);
     }
 
     void load() override
     {
-        for (auto &field : m_fields) {
-            if (field.target) {
-                field.reset();
-                field.initial = field.read();
+        for (auto *field : std::as_const(m_fields)) {
+            if (field->target) {
+                field->reset(field->read());
             }
         }
         setNeedsSave(false);
@@ -123,13 +163,13 @@ public:
 #ifdef HAVE_SONNET
         bool spellingChanged = false;
 #endif
-        for (const auto &field : std::as_const(m_fields)) {
-            if (field.dirty() && field.commit()) {
-                if (field.backend) {
-                    changed.insert(field.backend);
+        for (auto *field : std::as_const(m_fields)) {
+            if (field->dirty() && field->write(field->value)) {
+                if (field->backend) {
+                    changed.insert(field->backend);
                 }
 #ifdef HAVE_SONNET
-                if (field.target == m_spelling) {
+                if (field->target == m_spelling) {
                     spellingChanged = true;
                 }
 #endif
@@ -200,7 +240,7 @@ public:
                             items.append(source->itemText(i));
                         }
                         if (auto *box = choices(source, "currentIndex", label, items)) {
-                            box->setEnabled(source->isEnabled());
+                            box->setAvailable(source->isEnabled());
                         }
                     }
                 };
@@ -269,8 +309,8 @@ public:
             }
         } else if (id == u"kcm_regionandlang") {
             const QLocale locale;
-            m_form->addRow(i18n("Date format:"), new QLabel(locale.toString(QDate::currentDate(), QLocale::LongFormat)));
-            m_form->addRow(i18n("Number format:"), new QLabel(locale.toString(12345.67, 'f', 2)));
+            addRow(u"info"_s, i18n("Date format:"), locale.toString(QDate::currentDate(), QLocale::LongFormat));
+            addRow(u"info"_s, i18n("Number format:"), locale.toString(12345.67, 'f', 2));
             action(data, i18n("Language:"), i18n("Change language and formats…"));
 #ifdef HAVE_SONNET
         } else if (id == u"kcm_spellchecking") {
@@ -280,27 +320,23 @@ public:
             check(m_spelling, "autodetectLanguage", QString(), i18n("Detect language automatically"));
 #endif
         } else if (id == u"kcm_clock") {
-            m_form->addRow(i18n("Time zone:"), new QLabel(QString::fromUtf8(QTimeZone::systemTimeZoneId())));
+            addRow(u"info"_s, i18n("Time zone:"), QString::fromUtf8(QTimeZone::systemTimeZoneId()));
             action(data, i18n("Clock:"), i18n("Set time and time zone…"));
         } else if (id == u"kcm_nighttime") {
             auto *cycle = settings(data, "settings");
             auto *source = choices(cycle, "source", i18n("Day and night:"), {i18n("Follow sunrise and sunset"), i18n("Use fixed times")});
             if (source) {
                 for (auto key : {"sunriseStart", "sunsetStart"}) {
-                    auto *time = new QTimeEdit;
-                    connect(time, &QTimeEdit::timeChanged, this, &GroupSettings::changed);
-                    if (bind(cycle, key, QByteArrayView(key) == "sunriseStart" ? i18n("Day starts:") : i18n("Night starts:"), time,
-                             [time] { return time->time(); }, [time](QVariant v) { time->setTime(v.toTime()); })) {
-                        auto update = [this, time](int index) { m_form->setRowVisible(time, index == 1); };
-                        connect(source, &QComboBox::currentIndexChanged, time, update);
-                        update(source->currentIndex());
+                    if (auto *time = bind(cycle, key)) {
+                        addRow(u"time"_s, QByteArrayView(key) == "sunriseStart" ? i18n("Day starts:") : i18n("Night starts:"), {}, time,
+                               {{u"source"_s, QVariant::fromValue(source)}});
                     }
                 }
             }
         } else if (id == u"kcm_kscreen") {
             if (!summary) {
                 const auto size = QGuiApplication::primaryScreen()->size();
-                m_form->addRow(i18n("Desktop size:"), new QLabel(i18n("%1 × %2", size.width(), size.height())));
+                addRow(u"info"_s, i18n("Desktop size:"), i18n("%1 × %2", size.width(), size.height()));
             }
             action(data, i18n("Displays:"), i18n("Adjust resolution and scale…"));
         } else if (id == u"kcm_nightlight") {
@@ -310,29 +346,28 @@ public:
                 if (summary) {
                     return;
                 }
-                auto *temp = new QSpinBox;
-                temp->setRange(m_backend->property("minNightTemp").toInt(), m_backend->property("maxNightTemp").toInt());
-                temp->setSingleStep(100);
-                temp->setSuffix(i18nc("kelvin", " K"));
-                connect(temp, &QSpinBox::valueChanged, this, &GroupSettings::changed);
-                bind(night, "nightTemperature", i18n("Night temperature:"), temp, [temp] { return temp->value(); },
-                     [temp](QVariant v) { temp->setValue(v.toInt()); });
+                if (auto *temp = bind(night, "nightTemperature")) {
+                    addRow(u"number"_s, i18n("Night temperature:"), {}, temp,
+                           {{u"minimum"_s, m_backend->property("minNightTemp")}, {u"maximum"_s, m_backend->property("maxNightTemp")},
+                            {u"step"_s, 100}, {u"suffix"_s, i18nc("kelvin", " K")}});
+                }
             }
         } else if (id == u"kcm_screenlocker") {
             auto *lock = settings(data, "settings");
             check(lock, "lockOnResume", i18n("Screen lock:"), i18n("Lock after waking from sleep"));
             if (lock && lock->property("autolock").toBool() && lock->property("timeout").toDouble() > 0) {
-                auto *delay = new QComboBox;
+                QStringList labels;
+                QVariantList values;
                 for (int minutes : {1, 2, 5, 10, 15, 30}) {
-                    delay->addItem(i18np("1 minute", "%1 minutes", minutes), double(minutes));
+                    labels << i18np("1 minute", "%1 minutes", minutes);
+                    values << double(minutes);
                 }
                 const auto current = lock->property("timeout");
-                if (delay->findData(current) < 0) {
-                    delay->addItem(i18n("%1 minutes", QLocale().toString(current.toDouble())), current);
+                if (!values.contains(current)) {
+                    labels << i18n("%1 minutes", QLocale().toString(current.toDouble()));
+                    values << current;
                 }
-                connect(delay, &QComboBox::activated, this, &GroupSettings::changed);
-                bind(lock, "timeout", i18n("Lock after inactivity:"), delay, [delay] { return delay->currentData(); },
-                     [delay](QVariant v) { delay->setCurrentIndex(delay->findData(v)); });
+                choices(lock, "timeout", i18n("Lock after inactivity:"), labels, values);
             } else {
                 action(data, i18n("When idle:"), i18n("Set the locking delay…"));
             }
@@ -343,13 +378,11 @@ public:
         } else if (id == u"kcm_recentFiles") {
             if (auto *page = widgetPage(data)) {
                 if (auto *history = page->findChild<QSpinBox *>(u"kcfg_keepHistoryFor"_s)) {
-                    auto *months = new QSpinBox;
-                    months->setRange(history->minimum(), history->maximum());
-                    months->setSpecialValueText(i18n("Forever"));
-                    months->setEnabled(history->isEnabled());
-                    connect(months, &QSpinBox::valueChanged, this, &GroupSettings::changed);
-                    bind(history, "value", i18n("History in months:"), months, [months] { return months->value(); },
-                         [months](QVariant v) { months->setValue(v.toInt()); });
+                    if (auto *months = bind(history, "value")) {
+                        months->setAvailable(history->isEnabled());
+                        addRow(u"number"_s, i18n("History in months:"), {}, months,
+                               {{u"minimum"_s, history->minimum()}, {u"maximum"_s, history->maximum()}, {u"special"_s, i18n("Forever")}});
+                    }
                 }
             }
             action(data, i18n("Recent files:"), i18n("Manage or clear history…"));
@@ -368,7 +401,7 @@ public:
         } else if (id == u"kcm_kdf") {
             const QStorageInfo home(QDir::homePath());
             if (home.isReady()) {
-                m_form->addRow(i18n("Free space:"), new QLabel(QLocale().formattedDataSize(home.bytesAvailable())));
+                addRow(u"info"_s, i18n("Free space:"), QLocale().formattedDataSize(home.bytesAvailable()));
             }
             action(data, i18n("Storage:"), i18n("Check disk usage…"));
         } else if (id == u"kcm_networkmanagement") {
@@ -395,24 +428,14 @@ public:
     }
 
 private:
-    struct Field {
-        KAbstractConfigModule *backend;
-        QPointer<QObject> target;
-        std::function<QVariant()> read;
-        std::function<void()> reset;
-        std::function<bool()> commit;
-        QVariant initial;
-        bool dirty() const { return target && read() != initial; }
-    };
     ModuleView *const m_view;
     const OpenGroupPage m_openPage;
     QList<KPluginMetaData> m_pages;
 #ifdef HAVE_SONNET
     Sonnet::Settings *m_spelling = nullptr;
 #endif
-    QList<Field> m_fields;
-    QFormLayout *m_form;
-    int m_titleRows = 0;
+    QList<PendingSetting *> m_fields;
+    QVariantList m_rows;
     KAbstractConfigModule *m_backend = nullptr;
 
     void sectionRow(const KPluginMetaData &data, const QModelIndex &page)
@@ -422,21 +445,16 @@ private:
             auto *toggle = page.data(MenuModel::AuxiliaryActionRole).value<QAction *>();
             if (toggle && toggle->isCheckable() && toggle->isVisible()) {
                 // Use the KCM's own action, but defer the change until Apply.
-                auto *box = new QCheckBox(i18n("Enable Bluetooth"));
-                box->setEnabled(toggle->isEnabled());
-                connect(box, &QCheckBox::clicked, this, &GroupSettings::changed);
-                connect(toggle, &QAction::enabledChanged, box, &QCheckBox::setEnabled);
-                connect(toggle, &QObject::destroyed, box, [box] { box->setEnabled(false); });
-                const int row = m_fields.size();
-                m_fields.append({nullptr, toggle, [box] { return box->isChecked(); }, [box, toggle] { box->setChecked(toggle->isChecked()); },
-                                 [box, toggle] {
-                                     if (toggle->isEnabled() && toggle->isVisible() && toggle->isChecked() != box->isChecked()) {
-                                         toggle->trigger();
-                                     }
-                                     return true;
-                                 }, {}});
-                connect(toggle, &QAction::toggled, this, [this, row](bool enabled) { syncToggle(row, enabled); });
-                m_form->addRow(i18n("Bluetooth:"), box);
+                auto *field = pending(nullptr, toggle, [toggle] { return toggle->isChecked(); }, [toggle](const QVariant &value) {
+                    if (toggle->isEnabled() && toggle->isVisible() && toggle->isChecked() != value.toBool()) {
+                        toggle->trigger();
+                    }
+                    return true;
+                });
+                field->setAvailable(toggle->isEnabled());
+                connect(toggle, &QAction::enabledChanged, field, &PendingSetting::setAvailable);
+                connect(toggle, &QAction::toggled, field, &PendingSetting::sync);
+                addRow(u"check"_s, i18n("Bluetooth:"), i18n("Enable Bluetooth"), field);
                 action(data, {}, i18n("Pair or manage devices…"));
             } else {
                 action(data, i18n("Bluetooth:"), i18n("Pair or manage devices…"));
@@ -457,25 +475,25 @@ private:
         }
     }
 
-    void syncToggle(int row, bool enabled)
+    void addRow(const QString &kind, const QString &label, const QString &text, PendingSetting *field = nullptr, QVariantMap row = {})
     {
-        auto &field = m_fields[row];
-        if (!field.dirty()) {
-            field.reset();
-        }
-        field.initial = enabled;
-        changed();
+        row.insert(u"kind"_s, kind);
+        row.insert(u"label"_s, label);
+        row.insert(u"text"_s, text);
+        row.insert(u"field"_s, QVariant::fromValue(field));
+        m_rows.append(row);
     }
 
     void action(const KPluginMetaData &data, const QString &label, const QString &text)
     {
-        auto *button = new QPushButton(text);
-        button->setMaximumWidth(widget()->fontMetrics().height() * 18);
-        // Opening a page deletes the overview and its buttons.
-        connect(button, &QPushButton::clicked, this, [this, id = data.pluginId()] { m_openPage(id); }, Qt::QueuedConnection);
-        m_form->addRow(label, button);
+        // A queued action lets the QML click finish before navigation deletes the page.
+        auto *action = new QAction(text, this);
+        connect(action, &QAction::triggered, this, [this, id = data.pluginId()] { m_openPage(id); }, Qt::QueuedConnection);
+        addRow(u"action"_s, label, text, nullptr, {{u"action"_s, QVariant::fromValue(action)}});
     }
 
+    // Some legacy KCMs expose their settings only through native widgets.
+    // These are hidden plugin backends, never part of the overview layout.
     QWidget *widgetPage(const KPluginMetaData &data)
     {
         auto *host = new QWidget(widget());
@@ -496,33 +514,31 @@ private:
         if (!index.data(Qt::CheckStateRole).isValid() || !(index.flags() & Qt::ItemIsUserCheckable)) {
             return;
         }
-        auto *box = new QCheckBox(text);
-        box->setEnabled(index.flags() & Qt::ItemIsEnabled);
-        connect(box, &QCheckBox::clicked, this, &GroupSettings::changed);
-        m_fields.append({m_backend, model, [box] { return box->isChecked(); },
-                         [box, index] { box->setChecked(index.data(Qt::CheckStateRole).toInt() == Qt::Checked); },
-                         [box, index, model] { return model->setData(index, box->checkState(), Qt::CheckStateRole); }, {}});
-        m_form->addRow(label, box);
+        auto *field = pending(m_backend, model, [index] { return index.data(Qt::CheckStateRole).toInt() == Qt::Checked; },
+                              [index, model](const QVariant &value) {
+                                  return index.isValid() && model->setData(index, value.toBool() ? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
+                              });
+        field->setAvailable(index.flags() & Qt::ItemIsEnabled);
+        addRow(u"check"_s, label, text, field);
     }
 
 #ifdef HAVE_NETWORKMANAGER
     void networkOption(bool wireless, const QString &label, const QString &text)
     {
-        auto *box = new QCheckBox(text);
         auto *manager = NetworkManager::notifier();
         const auto read = wireless ? NetworkManager::isWirelessEnabled : NetworkManager::isNetworkingEnabled;
         const auto write = wireless ? NetworkManager::setWirelessEnabled : NetworkManager::setNetworkingEnabled;
-        connect(box, &QCheckBox::clicked, this, &GroupSettings::changed);
+        auto *field = pending(nullptr, manager, read, [write](const QVariant &value) {
+            write(value.toBool());
+            return true;
+        });
         if (wireless) {
-            box->setEnabled(NetworkManager::isWirelessHardwareEnabled());
-            connect(manager, &NetworkManager::Notifier::wirelessHardwareEnabledChanged, box, &QCheckBox::setEnabled);
+            field->setAvailable(NetworkManager::isWirelessHardwareEnabled());
+            connect(manager, &NetworkManager::Notifier::wirelessHardwareEnabledChanged, field, &PendingSetting::setAvailable);
         }
-        const int row = m_fields.size();
-        m_fields.append({nullptr, manager, [box] { return box->isChecked(); }, [box, read] { box->setChecked(read()); },
-                         [write, box] { write(box->isChecked()); return true; }, {}});
         connect(manager, wireless ? &NetworkManager::Notifier::wirelessEnabledChanged : &NetworkManager::Notifier::networkingEnabledChanged,
-                this, [this, row](bool enabled) { syncToggle(row, enabled); });
-        m_form->addRow(label, box);
+                field, &PendingSetting::sync);
+        addRow(u"check"_s, label, text, field);
     }
 #endif
 
@@ -532,48 +548,29 @@ private:
         if (!model || !model->rowCount()) {
             return;
         }
-        auto *box = new QComboBox;
         const int role = model->roleNames().key(idRole, -1);
         const int iconRole = model->roleNames().key("icon", -1);
+        if (!idRole.isEmpty() && role < 0) {
+            return;
+        }
+        QStringList labels, icons;
+        QVariantList values;
         // The last application entry opens a chooser in the full KCM.
         const int count = model->rowCount() - (idRole.isEmpty() ? 1 : 0);
         for (int row = 0; row < count; ++row) {
-            auto index = model->index(row, 0);
-            const auto icon = iconRole < 0 ? QIcon() : QIcon::fromTheme(index.data(iconRole).toString());
-            box->addItem(icon, index.data(Qt::DisplayRole).toString(), idRole.isEmpty() ? QVariant(row) : index.data(role));
+            const auto index = model->index(row, 0);
+            labels << index.data().toString();
+            icons << (iconRole < 0 ? QString() : index.data(iconRole).toString());
+            values << (idRole.isEmpty() ? QVariant(row) : index.data(role));
         }
-        if (!box->count() || (!idRole.isEmpty() && role < 0)) {
-            delete box;
-            return;
-        }
-        box->setPlaceholderText(i18n("Choose…"));
-        connect(box, &QComboBox::activated, this, &GroupSettings::changed);
-        bind(target, key, label, box, [box] { return box->currentData(); }, [box](QVariant v) { box->setCurrentIndex(box->findData(v)); });
+        choices(target, key, label, labels, values, icons);
     }
 
     void fontButton(QObject *target, const char *key, const QString &label)
     {
-        auto *button = new QPushButton;
-        const auto display = [button](QVariant value) {
-            const auto font = value.value<QFont>();
-            button->setProperty("selectedFont", font);
-            button->setText(i18n("%1, %2 pt", font.family(), QLocale().toString(font.pointSizeF(), 'g', 4)));
-        };
-        auto read = [button] { return button->property("selectedFont"); };
-        const bool fixed = QByteArrayView(key) == "fixed";
-        connect(button, &QPushButton::clicked, this, [this, button, read, display, fixed] {
-            bool accepted = false;
-            auto font = QFontDialog::getFont(&accepted, read().value<QFont>(), button, i18n("Choose Font"),
-                                             fixed ? QFontDialog::MonospacedFonts : QFontDialog::FontDialogOptions());
-            if (accepted) {
-                if (font.pointSizeF() < 4) {
-                    font.setPointSize(4);
-                }
-                display(font);
-                changed();
-            }
-        });
-        bind(target, key, label, button, read, display);
+        if (auto *field = bind(target, key)) {
+            addRow(u"font"_s, label, {}, field, {{u"fixed"_s, QByteArrayView(key) == "fixed"}});
+        }
     }
 
     QObject *settings(const KPluginMetaData &data, const char *key)
@@ -598,64 +595,65 @@ private:
 
     void changed()
     {
-        setNeedsSave(std::any_of(m_fields.cbegin(), m_fields.cend(), [](const auto &f) { return f.dirty(); }));
+        setNeedsSave(std::any_of(m_fields.cbegin(), m_fields.cend(), [](const auto *field) { return field->dirty(); }));
     }
 
-    bool bind(QObject *target, const char *key, const QString &label, QWidget *editor,
-              std::function<QVariant()> read, std::function<void(QVariant)> reset)
+    PendingSetting *pending(KAbstractConfigModule *backend, QObject *target, std::function<QVariant()> read,
+                            std::function<bool(const QVariant &)> write)
+    {
+        auto *field = new PendingSetting(this);
+        field->target = target;
+        field->backend = backend;
+        field->read = std::move(read);
+        field->write = std::move(write);
+        m_fields.append(field);
+        connect(field, &PendingSetting::valueChanged, this, &GroupSettings::changed);
+        connect(field, &PendingSetting::availableChanged, this, &GroupSettings::changed);
+        connect(target, &QObject::destroyed, field, [field] { field->setAvailable(false); });
+        return field;
+    }
+
+    PendingSetting *bind(QObject *target, const char *key)
     {
         if (!target || !target->metaObject()->property(target->metaObject()->indexOfProperty(key)).isWritable()) {
-            delete editor;
-            return false;
+            return nullptr;
         }
+        auto *field = pending(m_backend, target, [target, key] { return target->property(key); },
+                              [target, key](const QVariant &value) { return target->setProperty(key, value); });
         if (auto *config = qobject_cast<KCoreConfigSkeleton *>(target)) {
-            // KConfigXT properties start lowercase even when their
-            // corresponding skeleton items start with a capital letter.
             auto name = QString::fromLatin1(key);
             auto *item = config->findItem(name);
             if (!item) {
                 name[0] = name[0].toUpper();
                 item = config->findItem(name);
             }
-            editor->setDisabled(!item || item->isImmutable());
+            field->setAvailable(item && !item->isImmutable());
         }
-        connect(target, &QObject::destroyed, editor, [editor] { editor->setEnabled(false); });
-        m_fields.append({m_backend, target, read, [target, key, reset] { reset(target->property(key)); },
-                         [target, key, read] { return target->setProperty(key, read()); }, {}});
-        const int em = widget()->fontMetrics().height();
-        editor->setMinimumWidth(11 * em);
-        if (!qobject_cast<QCheckBox *>(editor)) {
-            editor->setMaximumWidth(18 * em);
-        }
-        m_form->addRow(label, editor);
-        return true;
+        return field;
     }
 
     void check(QObject *target, const char *key, const QString &label, const QString &text)
     {
-        auto *box = new QCheckBox(text);
-        connect(box, &QCheckBox::clicked, this, &GroupSettings::changed);
-        bind(target, key, label, box, [box] { return box->isChecked(); }, [box](QVariant v) { box->setChecked(v.toBool()); });
+        if (auto *field = bind(target, key)) {
+            addRow(u"check"_s, label, text, field);
+        }
     }
 
-    QComboBox *choices(QObject *target, const char *key, const QString &label, const QStringList &items)
+    PendingSetting *choices(QObject *target, const char *key, const QString &label, const QStringList &labels,
+                            const QVariantList &values = {}, const QStringList &icons = {})
     {
-        auto *box = new QComboBox;
-        box->addItems(items);
-        connect(box, &QComboBox::activated, this, &GroupSettings::changed);
-        return bind(target, key, label, box, [box] { return box->currentIndex(); }, [box](QVariant v) { box->setCurrentIndex(v.toInt()); }) ? box : nullptr;
+        auto *field = labels.isEmpty() ? nullptr : bind(target, key);
+        if (field) {
+            addRow(u"choice"_s, label, {}, field, {{u"labels"_s, labels}, {u"values"_s, values}, {u"icons"_s, icons}});
+        }
+        return field;
     }
 
     void speed(QObject *target, const QString &label)
     {
-        auto *slider = new QSlider(Qt::Horizontal);
-        slider->setRange(-100, 100);
-        slider->setPageStep(20);
-        slider->setTickInterval(20);
-        slider->setTickPosition(QSlider::TicksBelow);
-        connect(slider, &QSlider::valueChanged, this, &GroupSettings::changed);
-        bind(target, "pointerAcceleration", label, slider, [slider] { return slider->value() / 100.0; },
-             [slider](QVariant v) { const QSignalBlocker block(slider); slider->setValue(qRound(100 * v.toDouble())); });
+        if (auto *field = bind(target, "pointerAcceleration")) {
+            addRow(u"speed"_s, label, {}, field);
+        }
     }
 };
 }
@@ -673,6 +671,7 @@ KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QLi
     group->complete();
     group->setParent(parent);
     group->widget()->setParent(parent);
-    group->load();
     return group;
 }
+
+#include "GroupSettings.moc"

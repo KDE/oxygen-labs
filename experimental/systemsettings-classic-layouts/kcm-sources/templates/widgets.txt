@@ -10,4 +10,3 @@ kcm_kwinscreenedges
 kcm_kwinscreenedges_x11
 kcm_spellchecking
 kcm_recentFiles
-classic_group

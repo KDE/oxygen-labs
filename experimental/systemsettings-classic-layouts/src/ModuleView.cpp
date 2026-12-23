@@ -713,14 +713,7 @@ std::shared_ptr<QQmlEngine> ModuleView::qmlEngine() const
 // Group forms participate in the normal Apply, Reset and unsaved changes flow.
 void ModuleView::showGroup(KCModule *module)
 {
-    auto *scroll = new QScrollArea(this);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidgetResizable(true);
-    scroll->viewport()->setAutoFillBackground(false);
-    scroll->setWidget(module->widget());
-    module->widget()->setAutoFillBackground(false);
-    attachWidgetForm(module->widget(), d->engine.get(), module->metaData().pluginId(), module->metaData().iconName());
-    auto *page = new KPageWidgetItem(scroll, i18n("%1 Overview", module->metaData().name()));
+    auto *page = new KPageWidgetItem(module->widget(), i18n("%1 Overview", module->metaData().name()));
     page->setHeaderVisible(false);
     d->mPages.insert(page, module);
     d->mPagesPluginIdMap.insert(page, module->metaData().pluginId());

@@ -31,6 +31,19 @@ ecm_target_qml_sources(${PROJECT_NAME} SOURCES
 )
 ecm_finalize_qml_module(${PROJECT_NAME})
 
+# Group overviews are part of the shell even when installed KCM forms are used.
+set(forms "${CMAKE_CURRENT_SOURCE_DIR}/../kcm-sources/templates")
+qt_add_resources(${PROJECT_NAME} group-overviews
+    PREFIX "/oxygen/group" BASE "${forms}"
+    FILES "${forms}/GroupOverview.qml" "${forms}/FormMetrics.qml" "${forms}/FormArtwork.qml"
+          "${forms}/FormHeading.qml" "${forms}/EtchedSeparator.qml"
+)
+
+set(nighttime "${CMAKE_CURRENT_SOURCE_DIR}/../kcm-sources/src/plasma-workspace/kcms/nighttime/ui")
+qt_add_resources(${PROJECT_NAME} group-time-field
+    PREFIX "/oxygen/group" BASE "${nighttime}" FILES "${nighttime}/TimeField.qml"
+)
+
 file(RELATIVE_PATH data_from_bin "${KDE_INSTALL_FULL_BINDIR}" "${KDE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     PROJECT_VERSION="${PROJECT_VERSION}"

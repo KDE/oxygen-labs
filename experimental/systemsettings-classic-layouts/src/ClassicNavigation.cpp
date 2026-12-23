@@ -1699,6 +1699,7 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     addLayout(Icons, u"systemsettings_icon_mode"_s, i18n("Icon View"));
     addLayout(Tree, u"systemsettings_classic_mode"_s, i18n("Classic Tree View"));
     addLayout(Sidebar, u"systemsettings_sidebar_mode"_s, i18n("Sidebar View"));
+    sidebar->engine()->rootContext()->setContextProperty(u"oxygenWidgetStyle"_s, QApplication::style()->name());
     // Expose the layout choice only to the local form templates. It is
     // already checked when the first KCM is created, including direct opens.
     if (QFile::exists(u":/oxygen/forms/FormMetrics.qml"_s)) {
@@ -2112,6 +2113,19 @@ void ClassicNavigation::activate(QModelIndex index)
     });
 }
 
+bool ClassicNavigation::openModule(const QString &pluginId)
+{
+    const QPersistentModelIndex target = m_controller->moduleIndex(pluginId);
+    if (!target.isValid()) {
+        return false;
+    }
+    // Let the shortcut finish handling the click before unloading its page.
+    QTimer::singleShot(0, this, [this, target] {
+        m_controller->loadModule(target);
+    });
+    return true;
+}
+
 void ClassicNavigation::loadPage(QModelIndex index)
 {
     if (m_filter->rowCount(index)) {
@@ -2139,9 +2153,9 @@ void ClassicNavigation::pageOpened(QModelIndex index)
     if (index.isValid() && m_categories->rowCount(index) > 0) {
         index = m_categories->index(0, 0, index);
     }
-    // A module opened from the command line skips activate(). Restore its
+    // Command-line opens and Quick Settings shortcuts skip activate(). Restore their
     // sibling icons so the direct preview behaves like a click in the grid.
-    if (m_layout == Sidebar || (inOverview() && !m_sections->groupPage().isValid())) {
+    if (m_layout == Sidebar || (isIconView() && !m_sections->groupPage().isValid())) {
         m_sections->selectParent(m_filter->mapFromSource(index), m_layout == Sidebar);
     }
     m_page = index;

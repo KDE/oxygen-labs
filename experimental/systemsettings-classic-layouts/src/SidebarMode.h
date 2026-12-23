@@ -132,6 +132,7 @@ public:
     Q_INVOKABLE QString actionIconName(const QAction *action) const;
     Q_INVOKABLE void showActionMenu(const QPoint &position);
 
+    QModelIndex moduleIndex(const QString &pluginId) const;
     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
 
     /**

@@ -56,6 +56,15 @@ QtObject {
     readonly property real sectionFontScale: 1.15 * 1.4
     readonly property int sectionFontWeight: Font.Light
     readonly property int sectionTopPadding: stackPreview ? Platform.Units.largeSpacing + Platform.Units.smallSpacing : 0
-    property Component sectionLine: QQC.MenuSeparator {}
+
+    // TODO: Kirigami should expose the section heading separator as a
+    // themeable element. The theme could then supply the etched line
+    // without applications having to check the widget style.
+    property string widgetStyle: typeof oxygenWidgetStyle === "string" ? oxygenWidgetStyle : ""
+    readonly property Component standardLine: QQC.MenuSeparator {}
+    readonly property Component oxygenLine: EtchedSeparator {}
+    readonly property bool etchedSectionLine: widgetStyle.toLowerCase() === "oxygen"
+    readonly property Component defaultSectionLine: etchedSectionLine ? oxygenLine : standardLine
+    property Component sectionLine: defaultSectionLine
     readonly property int sectionGap: Platform.Units.largeSpacing * 2
 }

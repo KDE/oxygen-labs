@@ -27,9 +27,11 @@ KDE Wallet has two versions of the same form. The [Kirigami layout](src/kwalletm
 
 Template pages use the active theme’s 256 × 256 module or group icon in the bottom trailing corner. [FormArtwork.qml](templates/FormArtwork.qml) and the native form adapter keep it at 20% opacity in open space. Where controls share the corner, they soften the icon and reduce its opacity to 10%. Qt Quick software rendering uses the opacity change alone. The icon only shrinks if the page itself is smaller than 256 logical pixels and disappears below 96. It stays outside the layout and does not change scrolling or focus.
 
+[GroupOverview.qml](templates/GroupOverview.qml) builds the group pages with Kirigami and Qt Quick Controls. [GroupSettings.cpp](../src/GroupSettings.cpp) supplies the available settings and keeps edits pending until Apply or Reset.
+
 ### Section headings
 
-In QML forms, `formMetrics.sectionLine` supplies the separator after a title. The active Qt Quick Controls style supplies the menu separator. To override it on one page, set `formMetrics.sectionLine: Kirigami.Separator { weight: Kirigami.Separator.Weight.Light }` on the settings form. The heading sets the width and centres the separator’s implicit height on the last text baseline.
+In QML forms, `formMetrics.sectionLine` supplies the separator after a title. The prototype uses [an etched line](templates/EtchedSeparator.qml) for titled sections under Oxygen. Other styles supply their own Qt Quick Controls menu separator. To override it on one page, set `formMetrics.sectionLine: Kirigami.Separator { weight: Kirigami.Separator.Weight.Light }` on the settings form. The heading sets the width and centres the separator’s implicit height on the last text baseline.
 
 In the local KCM Stack, every module starts with its name in the shared section style. The name uses the same font, label width, top padding and baseline as the sections inside a form. Long names wrap. Narrow layouts put the name on the left. **Separators** hides or restores these page titles together with the layout group names. The controls inside the module and their own section headings stay in place.
 

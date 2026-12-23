@@ -307,6 +307,12 @@ void SidebarMode::showActionMenu(const QPoint &position)
     setActionMenuVisible(true);
 }
 
+QModelIndex SidebarMode::moduleIndex(const QString &pluginId) const
+{
+    auto *item = rootItem()->descendantForModule(pluginId);
+    return item ? d->model->indexForItem(item) : QModelIndex();
+}
+
 void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList &args)
 {
     if (!activeModule.isValid()) {

@@ -37,7 +37,10 @@ Oxygen.SettingsForm {
         visible: !!pageAction
         enabled: pageAction?.enabled ?? false
         text: pageAction?.text ?? ""
-        onClicked: pageAction.trigger()
+        onClicked: {
+            if (typeof oxygenNavigation === "undefined" || !oxygenNavigation.openModule(kcmId))
+                pageAction.trigger();
+        }
     }
 
     Kirigami.Form {
@@ -285,7 +288,11 @@ Oxygen.SettingsForm {
 
                             kcmIcon: model.decoration
                             kcmName: model.display
-                            onClicked: kcm.openKCM(model.kcmPlugin)
+                            onClicked: {
+                                const plugin = model.kcmPlugin;
+                                if (typeof oxygenNavigation === "undefined" || !oxygenNavigation.openModule(plugin.pluginId ?? plugin))
+                                    kcm.openKCM(plugin);
+                            }
                         }
 
                         onItemAdded: (index, item) => {

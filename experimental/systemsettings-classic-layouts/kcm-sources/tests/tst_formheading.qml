@@ -48,6 +48,22 @@ Item {
             formMetrics.stackPreview = true;
         }
 
+        function test_oxygenSeparator() {
+            const rule = findChild(heading, "sectionRule");
+            page.width = 50 * formMetrics.unit;
+            heading.text = "Session Restore";
+            formMetrics.widgetStyle = "Oxygen";
+            tryVerify(() => rule.item instanceof Oxygen.EtchedSeparator);
+            compare(rule.height, 2);
+            compare(rule.y + 1, Math.round(heading.lastBaseline));
+            heading.text = "";
+            tryVerify(() => !(rule.item instanceof Oxygen.EtchedSeparator));
+            heading.text = "Session Restore";
+            formMetrics.widgetStyle = "Breeze";
+            tryCompare(rule, "sourceComponent", formMetrics.standardLine);
+            formMetrics.widgetStyle = "";
+        }
+
         function test_lineStyle() {
             const rule = findChild(heading, "sectionRule");
             page.width = 50 * formMetrics.unit;
@@ -56,7 +72,8 @@ Item {
             formMetrics.sectionLine = alternateLine;
             tryCompare(rule, "height", 6);
             compare(rule.y + 3, Math.round(heading.lastBaseline));
-            formMetrics.sectionLine = original;
+            formMetrics.sectionLine = Qt.binding(() => formMetrics.defaultSectionLine);
+            compare(formMetrics.sectionLine, original);
         }
 
         function test_sharedColumns() {

@@ -64,6 +64,7 @@ public:
     bool isTreeView() const { return m_layout == Tree; }
     bool isIconView() const { return m_layout == Icons; }
     Q_INVOKABLE bool overview();
+    Q_INVOKABLE bool openModule(const QString &pluginId);
     Q_INVOKABLE QString moduleIconName(QObject *module) const;
     QAbstractItemModel *sidebarModel() const;
     QAbstractItemModel *sidebarPages() const;

@@ -58,7 +58,7 @@ RowLayout {
         to: items.length - 1
         wrap: true
         validator: RegularExpressionValidator {
-            regularExpression: new RegExp("(" + amPmSpinBox.items.map(meridiem => kcm.escapeRegExp(meridiem)).join("|") + ")", "i")
+            regularExpression: new RegExp("(" + amPmSpinBox.items.map(meridiem => meridiem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "i")
         }
         textFromValue: function(value, locale) {
             return items[value];

@@ -15,6 +15,7 @@
 #include <QGraphicsOpacityEffect>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLinearGradient>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QRadioButton>
@@ -43,6 +44,46 @@ QFont sectionFont(QFont font, const QObject *metrics)
 }
 
 namespace {
+// Match EtchedSeparator.qml on native forms without embedding a Quick
+// scene for each heading. Let Qt fill the edges from palette brushes.
+QWidget *sectionRule(QWidget *page, const QObject *metrics)
+{
+    auto *rule = new QWidget(page);
+    const bool etched = metrics->property("etchedSectionLine").toBool();
+    rule->setFixedHeight(etched ? 2 : 1);
+    auto *edges = new QVBoxLayout(rule);
+    edges->setContentsMargins(0, 0, 0, 0);
+    edges->setSpacing(0);
+    const auto addEdge = [&](QPalette::ColorRole role, qreal opacity) {
+        auto *edge = new QWidget(rule);
+        edge->setFixedHeight(1);
+        auto palette = page->palette();
+        auto ink = palette.color(etched ? QPalette::Active : QPalette::Current, role);
+        ink.setAlphaF(opacity);
+        if (etched) {
+            const bool rtl = page->isRightToLeft();
+            QLinearGradient fade(rtl ? 1 : 0, 0, rtl ? 0 : 1, 0);
+            fade.setCoordinateMode(QGradient::ObjectBoundingMode);
+            fade.setColorAt(0.65, ink);
+            ink.setAlpha(0);
+            fade.setColorAt(1, ink);
+            palette.setBrush(QPalette::Window, fade);
+        } else {
+            palette.setColor(QPalette::Window, ink);
+        }
+        edge->setPalette(palette);
+        edge->setAutoFillBackground(true);
+        edges->addWidget(edge);
+    };
+    if (etched) {
+        addEdge(QPalette::Shadow, 0.25);
+        addEdge(QPalette::Light, 0.65);
+    } else {
+        addEdge(QPalette::WindowText, 0.10);
+    }
+    return rule;
+}
+
 // Read the same width-dependent metrics as SettingsForm.qml. Account for
 // group boxes, tabs and nested layouts when positioning the native fields.
 class WidgetForm final : public QObject
@@ -70,16 +111,8 @@ public:
             caption->setWordWrap(true);
             caption->setFont(sectionFont(page->font(), this->metrics));
             row->addWidget(caption);
-            auto *rule = new QWidget;
-            rule->setFixedHeight(1);
-            auto ink = page->palette().color(QPalette::WindowText);
-            ink.setAlphaF(0.10);
-            auto palette = page->palette();
-            palette.setColor(QPalette::Window, ink);
-            rule->setPalette(palette);
-            rule->setAutoFillBackground(true);
-            // The label ends at the bottom of the row. Lift the one-pixel
-            // rule by the descent so it meets the last baseline.
+            auto *rule = sectionRule(page, this->metrics);
+            // Align the bottom edge with the last baseline.
             auto *line = new QVBoxLayout;
             line->setContentsMargins(0, 0, 0, qMax(0, caption->fontMetrics().descent() - 1));
             line->addWidget(rule, 0, Qt::AlignBottom);
@@ -243,9 +276,7 @@ public:
         });
         if (first < outer->count() && !startsWithHeading && !tabs && !testPictures) {
             QString title = i18nc("@title:group", "General");
-            if (id == u"classic_group")
-                title = i18nc("@title:group", "Common settings");
-            else if (id == u"kcm_proxy")
+            if (id == u"kcm_proxy")
                 title = i18nc("@title:group", "Configuration");
             else if (id == u"kcm_recentFiles")
                 title = i18nc("@title:group", "History");

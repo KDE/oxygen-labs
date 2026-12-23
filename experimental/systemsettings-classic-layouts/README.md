@@ -186,7 +186,8 @@ Expand a branch to select a page while keeping the tree open.
 
 Select any of the three section headings to open its overview. **Common
 Settings** opens Plasma's **Quick Settings**. Icon View keeps a separate
-Quick Settings icon.
+Quick Settings icon. With local forms enabled, the shortcuts on Quick Settings
+open matching pages in the same window and check for unsaved edits first.
 
 | Devices & Network | System |
 | --- | --- |
