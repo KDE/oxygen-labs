@@ -296,7 +296,7 @@ void SidebarMode::showActionMenu(const QPoint &position)
         }
     }
 
-    if (d->navigation && d->navigation->isIconView()) {
+    if (d->navigation && (d->navigation->isIconView() || d->navigation->isTreeView())) {
         menu->addSeparator();
         menu->addAction(action(QStringLiteral("quit_action")));
     }

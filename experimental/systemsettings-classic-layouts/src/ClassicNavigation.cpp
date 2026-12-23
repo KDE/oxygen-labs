@@ -10,8 +10,7 @@
 
 #include <KAbstractConfigModule>
 #include <KBusyIndicatorWidget>
-#include <KCategorizedView>
-#include <KCategoryDrawer>
+#include <KCategorizedSortFilterProxyModel>
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KPluginMetaData>
@@ -30,7 +29,6 @@
 #include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QLabel>
-#include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
@@ -43,12 +41,8 @@
 #include <QSGSimpleTextureNode>
 #include <QThread>
 #include <QShortcut>
-#include <QStyleOptionFocusRect>
-#include <QStyledItemDelegate>
-#include <QTextLayout>
+#include <QStyleOption>
 #include <QTimer>
-#include <QToolBar>
-#include <QToolButton>
 #include <QTreeView>
 #include <QVariantAnimation>
 
@@ -91,25 +85,28 @@ private:
 
 }
 
-// Both levels use the same flat KCategorizedView. Group first, then insert
+// Both levels share a flat model. Group first, then insert
 // matching pages after their parent without changing the source menu.
 class IconSections final : public QAbstractListModel
 {
 public:
     static constexpr int MaxColumns = 7;
     static constexpr int MaxSearchResults = 12;
-    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole };
+    enum { MenuIndexRole = Qt::UserRole + 50, MatchRankRole, ChildRole, FadeRole, GroupRole, SlotRole, TravelRole, SwitchRole, SidebarHeadingRole, HasChildrenRole };
     enum MatchRank { NoMatch, ParentMatch, KeywordMatch, CategoryMatch, NameMatch, ExactMatch };
 
-    IconSections(QAbstractItemModel *menu, KCategorizedView *grid, QObject *parent)
+    IconSections(QAbstractItemModel *menu, QObject *parent)
         : QAbstractListModel(parent)
         , m_menu(menu)
-        , m_grid(grid)
     {
         m_fade.setStartValue(0.0);
         m_fade.setEndValue(1.0);
         m_fade.setEasingCurve(QEasingCurve::OutQuad);
-        connect(&m_fade, &QVariantAnimation::valueChanged, grid->viewport(), qOverload<>(&QWidget::update));
+        connect(&m_fade, &QVariantAnimation::valueChanged, this, [this] {
+            if (!m_rows.isEmpty()) {
+                Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), {FadeRole, TravelRole});
+            }
+        });
         connect(menu, &QAbstractItemModel::modelReset, this, &IconSections::refresh);
         connect(menu, &QAbstractItemModel::layoutChanged, this, &IconSections::refresh);
         connect(menu, &QAbstractItemModel::rowsInserted, this, &IconSections::refresh);
@@ -123,9 +120,9 @@ public:
         refresh();
     }
 
-    QVariantAnimation *motion()
+    QStringList sectionTitles() const
     {
-        return &m_fade;
+        return m_titles;
     }
 
     void setGridMetrics(QSize size, int available)
@@ -138,8 +135,6 @@ public:
         if (m_filtering) {
             m_fade.stop();
             setRows(searchRows());
-        } else {
-            m_grid->setGridSize(size);
         }
     }
 
@@ -294,6 +289,15 @@ public:
         // CategoryItem consumes the original MenuModel roles through this list.
         auto roles = m_menu->roleNames();
         roles.insert(SidebarHeadingRole, "isSidebarHeading");
+        roles.insert(KCategorizedSortFilterProxyModel::CategorySortRole, "sectionNumber");
+        roles.insert(ChildRole, "shortcut");
+        roles.insert(HasChildrenRole, "hasNextShortcut");
+        roles.insert(SlotRole, "slotRect");
+        roles.insert(SwitchRole, "switchName");
+        roles.insert(TravelRole, "travel");
+        roles.insert(FadeRole, "fadeAmount");
+        roles.insert(MatchRankRole, "matchRank");
+        roles.insert(Qt::ToolTipRole, "toolTip");
         return roles;
     }
 
@@ -301,6 +305,9 @@ public:
     {
         if (!index.isValid() || index.row() >= m_rows.size()) {
             return {};
+        }
+        if (role == HasChildrenRole) {
+            return index.row() + 1 < rowCount() && !m_rows.at(index.row() + 1).parentTitle.isEmpty();
         }
         return rowData(m_rows.at(index.row()), role);
     }
@@ -634,7 +641,6 @@ private:
 
     QVariantAnimation m_fade;
     QAbstractItemModel *const m_menu;
-    KCategorizedView *const m_grid;
     QSize m_cell;
     int m_available = 0;
     QList<Entry> m_landing;
@@ -736,7 +742,7 @@ private:
     {
         // A section with shortcuts can use the full row. Measure compact
         // labels once, leaving the ordinary spacing in unaffected sections.
-        const QFontMetrics metrics(resultFont(m_grid->font()));
+        const QFontMetrics metrics(resultFont(QApplication::font()));
         const int unit = metrics.height();
         const int regular = m_cell.width();
         int parentCount = 0;
@@ -752,7 +758,7 @@ private:
         }
 
         // Bring the surrounding icons closer before dropping faded ones.
-        const int minimum = qMin(regular, qMax(90, 5 * m_grid->fontMetrics().height()));
+        const int minimum = qMin(regular, qMax(90, 5 * QFontMetrics(QApplication::font()).height()));
         while (parentCount * minimum + childrenWidth > m_available) {
             auto faded = section.end();
             auto child = section.end();
@@ -778,7 +784,7 @@ private:
                 break;
             }
         }
-        const int width = qMin(regular, (m_available - childrenWidth) / qMax(1, parentCount));
+        const int width = qBound(minimum, (m_available - childrenWidth) / qMax(1, parentCount), regular);
         int left = 0;
         for (auto &entry : section) {
             const int span = entry.parentTitle.isEmpty() ? width : entry.slot.width();
@@ -900,6 +906,9 @@ private:
                 return group && entry.group == group;
             });
             auto &entry = existing == entries.end() ? entries.emplaceBack(section, idx, group) : *existing;
+            if (!group && item->metaData().pluginId() == u"kcm_push_notifications") {
+                entry.icon = u"go-top"_s;
+            }
             appendPages(entry, idx);
         }
 
@@ -929,26 +938,9 @@ private:
     void setRows(QList<Entry> rows)
     {
         showChildren(rows);
-        // KCategorizedView rebuilds its geometry on insertion, not on reset.
         beginResetModel();
-        m_rows.clear();
+        m_rows = std::move(rows);
         endResetModel();
-        // KCategorizedView uses a fixed pitch to decide where to wrap.
-        // Leave that decision to the packed slots while showing results.
-        if (m_cell.isValid()) {
-            QSize pitch = m_cell;
-            for (const auto &row : std::as_const(rows)) {
-                if (!row.slot.isEmpty()) {
-                    pitch.setWidth(qMin(pitch.width(), row.slot.width()));
-                }
-            }
-            m_grid->setGridSize(pitch);
-        }
-        if (!rows.isEmpty()) {
-            beginInsertRows({}, 0, rows.size() - 1);
-            m_rows = std::move(rows);
-            endInsertRows();
-        }
     }
 };
 
@@ -957,19 +949,9 @@ namespace
 
 // Based on KDE's icons/CategoryDrawer.cpp, before the 2018 gradient removal.
 // SPDX-FileCopyrightText: 2009 Rafael Fernández López <ereslibre@kde.org>
-class OxygenDrawer final : public KCategoryDrawer
+class OxygenDrawer final
 {
 public:
-    using KCategoryDrawer::KCategoryDrawer;
-
-    int leftMargin() const override
-    {
-        return 7;
-    }
-    int rightMargin() const override
-    {
-        return 7;
-    }
     static constexpr int margin = 3;
 
     static int titleHeight(const QFontMetrics &metrics)
@@ -977,17 +959,7 @@ public:
         return metrics.height() + 14;
     }
 
-    int categoryHeight(const QModelIndex &, const QStyleOption &option) const override
-    {
-        return titleHeight(option.fontMetrics);
-    }
-
-    void drawCategory(const QModelIndex &index, int, const QStyleOption &option, QPainter *p) const override
-    {
-        paintTitle(index.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString(), option, p);
-    }
-
-    static void paintTitle(const QString &title, const QStyleOption &option, QPainter *p, const QIcon &icon = {})
+    static void paintTitle(const QString &title, const QStyleOption &option, QPainter *p)
     {
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
@@ -1039,276 +1011,8 @@ public:
         ink.setAlphaF(0.72);
         p->setPen(ink);
         auto label = bounds.adjusted(8, 0, -8, 0);
-        if (!icon.isNull()) {
-            const int size = qMin(22, bounds.height() - 4);
-            const QRect slot(bounds.left() + 6, bounds.top() + (bounds.height() - size) / 2, size, size);
-            icon.paint(p, QStyle::visualRect(option.direction, bounds, slot));
-            label.setLeft(slot.right() + 6);
-        }
         label = QStyle::visualRect(option.direction, bounds, label);
         p->drawText(label, Qt::AlignLeading | Qt::AlignVCenter, p->fontMetrics().elidedText(title, Qt::ElideRight, label.width()));
-        p->restore();
-    }
-
-    static void paintGroup(const QString &title, const QIcon &icon, const QStyleOption &option, QPainter *p, bool selected, bool hovered, bool pressed)
-    {
-        auto inset = option;
-        inset.rect.adjust(margin, margin, -margin, 0);
-        paintTitle(title, inset, p, icon);
-        if (selected || hovered || pressed) {
-            auto tint = option.palette.highlight().color();
-            tint.setAlphaF(pressed ? 0.32 : selected ? 0.21 : 0.10);
-            p->fillRect(inset.rect, tint);
-        }
-        if (selected) {
-            const QRect stripe(inset.rect.topLeft(), QSize(3, inset.rect.height()));
-            p->fillRect(QStyle::visualRect(option.direction, option.rect, stripe), option.palette.highlight());
-        }
-    }
-};
-
-// Whole physical pixels at quarter-step desktop scales.
-constexpr QSize SwitchSize(36, 20);
-
-// Use the delegate's wrapping rule for long names, including single words.
-int captionHeight(const QFont &font, int cellWidth, const QString &text)
-{
-    QTextLayout layout(text, font);
-    QTextOption option;
-    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    layout.setTextOption(option);
-    layout.beginLayout();
-    int height = 0;
-    for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
-        line.setLineWidth(qMax(1, cellWidth - 6));
-        height += qCeil(line.height());
-    }
-    layout.endLayout();
-    return height;
-}
-
-// The view and its delegate share the same packed rectangles. The base view
-// still handles category heights, scrolling, hit testing and keyboard navigation.
-class IconGrid final : public KCategorizedView
-{
-public:
-    explicit IconGrid(QQmlEngine *engine)
-        : m_engine(engine)
-    {
-    }
-
-    QRect visualRect(const QModelIndex &index) const override
-    {
-        const auto cell = KCategorizedView::visualRect(index);
-        if (cell.isEmpty()) {
-            return cell;
-        }
-        auto slot = index.data(IconSections::SlotRole).toRect();
-        if (slot.isEmpty()) {
-            return cell;
-        }
-        slot.translate(categorySpacing() + categoryDrawer()->leftMargin(), cell.top());
-        return QStyle::visualRect(layoutDirection(), viewport()->rect(), slot);
-    }
-
-    void doItemsLayout() override
-    {
-        KCategorizedView::doItemsLayout();
-        // A group can change the cell size after the viewport has resized.
-        positionSwitches();
-    }
-
-    void trackSwitches(IconSections *sections, SidebarMode *controller)
-    {
-        connect(this, &QAbstractItemView::entered, this, &IconGrid::hoverIcon);
-        connect(this, &QAbstractItemView::viewportEntered, this, [this] { hoverIcon({}); });
-        // The layout can update its column width after the viewport resizes.
-        connect(controller, &SidebarMode::widthChanged, this, &IconGrid::positionSwitches);
-        connect(model(), &QAbstractItemModel::rowsInserted, this, &IconGrid::syncSwitches);
-        connect(model(), &QAbstractItemModel::modelReset, this, &IconGrid::syncSwitches);
-        connect(sections->motion(), &QVariantAnimation::valueChanged, this, &IconGrid::positionSwitches);
-    }
-
-protected:
-    void leaveEvent(QEvent *event) override
-    {
-        hoverIcon({});
-        KCategorizedView::leaveEvent(event);
-    }
-
-    void showEvent(QShowEvent *event) override
-    {
-        KCategorizedView::showEvent(event);
-        syncSwitches();
-    }
-
-    void scrollContentsBy(int dx, int dy) override
-    {
-        KCategorizedView::scrollContentsBy(dx, dy);
-        positionSwitches();
-    }
-
-    void resizeEvent(QResizeEvent *event) override
-    {
-        KCategorizedView::resizeEvent(event);
-        positionSwitches();
-    }
-
-private:
-    struct Switch {
-        QQuickWidget *widget = nullptr;
-        QPersistentModelIndex index;
-    };
-    QQmlEngine *const m_engine;
-    QHash<QString, Switch> m_switches;
-
-    void hoverIcon(const QModelIndex &index)
-    {
-        for (const auto &toggle : std::as_const(m_switches)) {
-            if (auto *root = toggle.widget->rootObject()) {
-                root->setProperty("tileHovered", index.isValid() && index == toggle.index);
-            }
-        }
-    }
-
-    void syncSwitches()
-    {
-        if (!isVisible() || !model()) {
-            return;
-        }
-        hoverIcon({});
-        // Each service keeps one live control across search and navigation.
-        for (auto &toggle : m_switches) {
-            toggle.index = QModelIndex();
-        }
-        for (int i = 0; i < model()->rowCount(); ++i) {
-            const auto idx = model()->index(i, 0);
-            const auto component = idx.data(IconSections::SwitchRole).toString();
-            if (component.isEmpty()) {
-                continue;
-            }
-            auto &toggle = m_switches[component];
-            toggle.index = idx;
-            if (!toggle.widget) {
-                auto *widget = new QQuickWidget(m_engine, viewport());
-                toggle.widget = widget;
-                widget->setAttribute(Qt::WA_AlwaysStackOnTop);
-                widget->setAttribute(Qt::WA_NoMousePropagation);
-                widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
-                widget->setClearColor(Qt::transparent);
-                widget->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/%1.qml"_s.arg(component)));
-                if (auto *root = widget->rootObject()) {
-                    widget->setToolTip(root->property("label").toString());
-                }
-            }
-        }
-        positionSwitches();
-    }
-
-    void positionSwitches()
-    {
-        if (!isVisible()) {
-            return;
-        }
-        for (const auto &toggle : std::as_const(m_switches)) {
-            auto *widget = toggle.widget;
-            auto *root = widget->rootObject();
-            const QModelIndex index = toggle.index;
-            if (!root || !index.isValid()) {
-                widget->hide();
-                continue;
-            }
-
-            auto cell = visualRect(index);
-            const int travel = index.data(IconSections::TravelRole).toInt();
-            cell.translate(isRightToLeft() ? -travel : travel, 0);
-            const int label = captionHeight(font(), cell.width(), index.data().toString());
-            const int top = cell.top() + iconSize().height() + 11 + label;
-            const QRect rect(QPoint(cell.center().x() - SwitchSize.width() / 2, top), SwitchSize);
-            if (!cell.contains(rect) || !viewport()->rect().intersects(rect)) {
-                widget->hide();
-                continue;
-            }
-            widget->setGeometry(rect);
-            root->setOpacity(1.0 - 0.72 * index.data(IconSections::FadeRole).toReal());
-            root->setEnabled(!travel && index.flags().testFlag(Qt::ItemIsEnabled));
-            widget->show();
-        }
-    }
-};
-
-class IconDelegate final : public QStyledItemDelegate
-{
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-
-    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
-    {
-        return static_cast<KCategorizedView *>(parent())->gridSize();
-    }
-
-    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        QStyleOptionViewItem opt(option);
-        initStyleOption(&opt, index);
-        p->save();
-        const int travel = index.data(IconSections::TravelRole).toInt();
-        const bool rtl = opt.direction == Qt::RightToLeft;
-        p->translate(rtl ? -travel : travel, 0);
-        p->setClipRect(opt.rect, Qt::IntersectClip);
-        const auto style = opt.widget->style();
-        const qreal fade = index.data(IconSections::FadeRole).toReal();
-        if (!(index.flags() & Qt::ItemIsEnabled)) {
-            opt.state &= ~(QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
-        }
-        style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, p, opt.widget);
-        const auto rect = opt.rect.adjusted(3, 5, -3, -3);
-        const bool child = index.data(IconSections::ChildRole).toBool();
-        const bool hasNextChild = index.siblingAtRow(index.row() + 1).data(IconSections::ChildRole).toBool();
-        QRect iconRect(QPoint(), child ? QSize(22, 22) : option.decorationSize);
-        iconRect.moveCenter(QPoint(rect.center().x(), rect.top() + option.decorationSize.height() - iconRect.height() / 2));
-        if (child) {
-            opt.font = resultFont(opt.font);
-        } else if (hasNextChild) {
-            opt.font.setWeight(qMax(opt.font.weight(), QFont::DemiBold));
-        }
-        if (!travel && (child || hasNextChild)) {
-            // Each cell draws its piece of a single branch starting at the parent.
-            const int start = rtl ? opt.rect.right() : opt.rect.left();
-            const int end = rtl ? opt.rect.left() : opt.rect.right();
-            const int root = rtl ? iconRect.left() - 5 : iconRect.right() + 5;
-            const int x = iconRect.center().x();
-            const int y = rect.top() + 4;
-            auto ink = opt.palette.text().color();
-            ink.setAlphaF(0.13);
-            p->setPen(ink);
-            p->drawLine(child ? start : root, y, hasNextChild ? end : x, y);
-            if (child) {
-                p->drawLine(x, y, x, iconRect.top() - 3);
-            }
-        }
-        if (fade < 1.0) {
-            p->setOpacity(1.0 - fade);
-            opt.icon.paint(p, iconRect, Qt::AlignCenter, opt.state & QStyle::State_MouseOver ? QIcon::Active : QIcon::Normal);
-        }
-        if (!child && fade > 0) {
-            p->setOpacity(0.48 * fade);
-            opt.icon.paint(p, iconRect, Qt::AlignCenter, QIcon::Disabled);
-        }
-        // Let the icons separate before bringing in the child labels.
-        p->setOpacity(child ? qMax(0.0, 1.0 - 3.5 * fade) : 1.0 - 0.64 * fade);
-        const auto textRect = rect.adjusted(0, option.decorationSize.height() + 4, 0, 0);
-        p->setFont(opt.font);
-        // Breeze uses a pale selection when focus moves to the module.
-        // Oxygen also keeps the normal label color on its gradient.
-        const auto styleName = style->objectName();
-        const bool strongSelection = (opt.state & QStyle::State_Selected)
-            && !styleName.contains(u"oxygen"_s, Qt::CaseInsensitive)
-            && (opt.widget->hasFocus() || !styleName.contains(u"breeze"_s, Qt::CaseInsensitive));
-        p->setPen(opt.palette.color(strongSelection ? QPalette::HighlightedText : QPalette::Text));
-        QTextOption text(Qt::AlignHCenter | Qt::AlignTop);
-        text.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        p->drawText(textRect, opt.text, text);
         p->restore();
     }
 };
@@ -1318,20 +1022,6 @@ KConfigGroup layoutConfig()
     return KSharedConfig::openConfig(QCoreApplication::applicationName() + u"rc"_s)->group(u"Main"_s);
 }
 
-QMenu *menuButton(QToolBar *bar, const QString &icon, const QString &label)
-{
-    auto button = new QToolButton(bar);
-    button->setText(label);
-    button->setIcon(QIcon::fromTheme(icon));
-    button->setIconSize(bar->iconSize());
-    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    button->setPopupMode(QToolButton::InstantPopup);
-    button->setAutoRaise(true);
-    auto menu = new QMenu(button);
-    button->setMenu(menu);
-    bar->addWidget(button);
-    return menu;
-}
 }
 
 // Only immutable pictures cross into the scene graph. The native child
@@ -1640,122 +1330,38 @@ private:
     std::function<void()> m_load;
 };
 
-// The pinned category title is the group's overview button. Its checked
-// state follows the displayed page, including cancelled page changes.
-class GroupTitleButton final : public QToolButton
+class GroupSidebar final : public QQuickWidget
 {
 public:
-    GroupTitleButton(KCategorizedView *grid, QWidget *parent)
-        : QToolButton(parent)
-        , m_grid(grid)
+    GroupSidebar(QQmlEngine *engine, IconSections *pages, ClassicNavigation *navigation, ModuleView *parent)
+        : QQuickWidget(engine, parent)
+        , m_pages(pages)
     {
-        setCheckable(true);
-        setFocusPolicy(Qt::StrongFocus);
-        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        setCursor(Qt::PointingHandCursor);
-        setAttribute(Qt::WA_Hover);
-    }
-
-    QSize sizeHint() const override
-    {
-        QStyleOption option;
-        option.initFrom(this);
-        return QSize(0, OxygenDrawer::margin + OxygenDrawer::titleHeight(option.fontMetrics));
-    }
-
-protected:
-    void nextCheckState() override {} // Only selectPage() commits a selection.
-
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-            click();
-            return;
-        }
-        QToolButton::keyPressEvent(event);
-    }
-
-    void paintEvent(QPaintEvent *) override
-    {
-        const auto first = m_grid->model()->index(0, 0);
-        if (!first.isValid()) {
-            return;
-        }
-        QStyleOption option;
-        option.initFrom(this);
-        QPainter painter(this);
-        // KAcceleratorManager can add mnemonic markers to the button text.
-        const auto title = first.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString();
-        OxygenDrawer::paintGroup(title, icon(), option, &painter, isChecked(), underMouse(), isDown());
-        if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange)) {
-            QStyleOptionFocusRect focus;
-            focus.initFrom(this);
-            focus.rect = option.rect.adjusted(OxygenDrawer::margin + 1, OxygenDrawer::margin + 1, -OxygenDrawer::margin - 1, -1);
-            style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, &painter, this);
-        }
-    }
-
-private:
-    KCategorizedView *const m_grid;
-};
-
-// Keep the group button pinned above the scrolling Sidebar View rows.
-class GroupSidebar final : public QWidget
-{
-public:
-    GroupSidebar(QQmlEngine *engine, KCategorizedView *grid, ClassicNavigation *navigation, ModuleView *parent)
-        : QWidget(parent)
-        , title(new GroupTitleButton(grid, this))
-        , list(new QQuickWidget(engine, this))
-        , m_grid(grid)
-    {
-        setBackgroundRole(QPalette::Base);
-        setAutoFillBackground(true);
-        setFocusProxy(list);
-        auto *column = new QVBoxLayout(this);
-        column->setContentsMargins(0, 0, 0, 0);
-        column->setSpacing(0);
-        column->addWidget(title);
-        column->addWidget(list, 1);
-        list->setResizeMode(QQuickWidget::SizeRootObjectToView);
-        list->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/GroupSidebar.qml"_s));
-        if (!list->rootObject()) {
+        setResizeMode(QQuickWidget::SizeRootObjectToView);
+        setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/GroupSidebar.qml"_s));
+        if (!rootObject()) {
             qFatal("Could not load the Icon View group sidebar");
         }
-        list->rootObject()->setProperty("navigation", QVariant::fromValue(navigation));
+        rootObject()->setProperty("navigation", QVariant::fromValue(navigation));
         hide();
     }
 
     void showGroup(bool active, const QString &name, const QString &iconName)
     {
-        list->setAccessibleName(name);
-        list->rootObject()->setProperty("pages", QVariant::fromValue(active ? m_grid->model() : nullptr));
-        title->setText(name);
-        title->setIcon(QIcon::fromTheme(iconName));
-        title->setAccessibleName(name);
-        title->setToolTip(i18n("Show common settings for %1", name));
+        setAccessibleName(name);
+        rootObject()->setProperty("pages", QVariant::fromValue(active ? m_pages : nullptr));
+        rootObject()->setProperty("groupName", name);
+        rootObject()->setProperty("groupIcon", iconName);
         setVisible(active);
     }
 
     void selectPage(int row)
     {
-        title->setChecked(row < 0);
-        QMetaObject::invokeMethod(list->rootObject(), "selectPage", Q_ARG(int, row));
-    }
-
-    GroupTitleButton *const title;
-    QQuickWidget *const list;
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        // Continue the list's Kirigami separator across the native title strip.
-        const auto color = list->rootObject()->property("dividerColor").value<QColor>();
-        QPainter(this).fillRect(isRightToLeft() ? 0 : width() - 1, 0, 1, list->y(), color);
+        QMetaObject::invokeMethod(rootObject(), "selectPage", Q_ARG(int, row));
     }
 
 private:
-    KCategorizedView *const m_grid;
+    QAbstractItemModel *const m_pages;
 };
 
 // Shared by standalone and grouped settings. Keep the header, sidebar
@@ -2039,48 +1645,42 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     , m_sidebar(sidebar)
     , m_categories(categories)
     , m_home(home)
-    , m_toolbar(new QToolBar)
     , m_layouts(new QActionGroup(this))
-    , m_iconHeader(new QQuickWidget(sidebar->engine(), window->parentWidget()))
-    , m_slide(new IconPageSlide(window, content, m_iconHeader))
+    , m_navigationHeader(new QQuickWidget(sidebar->engine(), window->parentWidget()))
+    , m_slide(new IconPageSlide(window, content, m_navigationHeader))
     , m_pageTransition(new SettingsPageTransition(controller->moduleView(), m_slide))
-    , m_search(new QLineEdit(m_toolbar))
     , m_filter(new ClassicFilter(controller))
-    , m_grid(new IconGrid(sidebar->engine()))
+    , m_grid(new QQuickWidget(sidebar->engine(), window->parentWidget()))
     , m_tree(new QTreeView)
-    , m_empty(new QLabel(i18n("No settings match your search.")))
 {
-    window->insertWidget(0, m_toolbar);
-    content->insertWidget(0, m_tree);
     m_slide->addGrid(m_grid);
-    content->insertWidget(0, m_empty, 1);
-    m_empty->setAlignment(Qt::AlignCenter);
-    m_toolbar->setIconSize(QSize(22, 22));
-    m_toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    // The icon header shares the sidebar's engine, menu and theme.
+    // Icon and tree views share the sidebar's engine, menu and theme.
     // KCModuleQml renders its page above regular widgets. Keep the
     // overlapping navigation in the same stacking layer on OpenGL.
-    m_iconHeader->setAttribute(Qt::WA_AlwaysStackOnTop);
-    m_iconHeader->setClearColor(Qt::transparent);
-    m_iconHeader->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    m_iconHeader->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/IconHeader.qml"_s));
-    auto header = m_iconHeader->rootObject();
+    m_navigationHeader->setAttribute(Qt::WA_AlwaysStackOnTop);
+    m_navigationHeader->setClearColor(Qt::transparent);
+    m_navigationHeader->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_navigationHeader->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/IconHeader.qml"_s));
+    auto header = m_navigationHeader->rootObject();
     if (!header) {
-        qFatal("Could not load the Icon View header");
+        qFatal("Could not load the navigation header");
     }
     header->setProperty("navigation", QVariant::fromValue(this));
     connect(controller, &SidebarMode::widthChanged, this, &ClassicNavigation::layoutHeader);
     connect(controller, &SidebarMode::headerHeightChanged, this, &ClassicNavigation::layoutHeader);
-    auto back = new QShortcut(QKeySequence(Qt::ALT | Qt::Key_Home), m_iconHeader);
-    connect(back, &QShortcut::activated, this, &ClassicNavigation::overview);
-    auto searchIcons = new QShortcut(QKeySequence::Find, m_iconHeader);
-    connect(searchIcons, &QShortcut::activated, this, [this] {
-        if ((inOverview() && !m_sections->groupPage().isValid()) || overview()) {
-            m_iconHeader->setFocus();
-            QMetaObject::invokeMethod(m_iconHeader->rootObject(), "focusSearch");
+    auto back = new QShortcut(QKeySequence(Qt::ALT | Qt::Key_Home), m_navigationHeader);
+    connect(back, &QShortcut::activated, this, [this] {
+        if (isIconView()) {
+            overview();
         }
     });
-    auto configure = menuButton(m_toolbar, u"configure"_s, i18n("Configure"));
+    auto find = new QShortcut(QKeySequence::Find, m_navigationHeader);
+    connect(find, &QShortcut::activated, this, [this] {
+        if (m_layout == Tree || (inOverview() && !m_sections->groupPage().isValid()) || overview()) {
+            m_navigationHeader->setFocus();
+            QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "focusSearch");
+        }
+    });
 
     const auto saved = qEnvironmentVariableIsSet("SYSTEMSETTINGS_PREVIEW_ICONS")
         ? u"systemsettings_icon_mode"_s
@@ -2105,33 +1705,6 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
         sidebar->engine()->rootContext()->setContextProperty(u"oxygenIconView"_s, m_layouts->actions().at(Icons));
         sidebar->engine()->rootContext()->setContextProperty(u"oxygenNavigation"_s, this);
     }
-    addViewActions(configure);
-    configure->addAction(controller->action(u"highlight_changes"_s));
-    configure->addAction(controller->action(u"show_irrelevant_modules"_s));
-
-    auto help = menuButton(m_toolbar, u"system-help"_s, i18n("Help"));
-    for (const auto &name : {u"help_contents"_s, u"help_report_bug"_s, u"report_bug_in_current_module"_s, u"help_about_app"_s, u"help_about_kde"_s}) {
-        if (auto action = controller->action(name)) {
-            help->addAction(action);
-        }
-    }
-    m_toolbar->addAction(controller->action(u"quit_action"_s));
-    auto spacer = new QWidget;
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    m_toolbar->addWidget(spacer);
-    // Avoid the Oxygen 6.8 text transition while the live filter relayouts the view.
-    m_search->setProperty("_kde_no_animations", true);
-    m_search->setPlaceholderText(i18n("Search"));
-    m_search->setAccessibleName(i18n("Search settings"));
-    m_search->setClearButtonEnabled(true);
-    const auto em = m_grid->fontMetrics().height();
-    m_search->setFixedWidth(14 * em);
-    m_toolbar->addWidget(m_search);
-    auto find = new QShortcut(QKeySequence::Find, m_toolbar);
-    connect(find, &QShortcut::activated, this, [this] {
-        m_search->setFocus();
-        m_search->selectAll();
-    });
 
     // Keep filters local. The QML sidebar has independent search and selection models.
     m_filter->setSourceModel(categories);
@@ -2139,47 +1712,27 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
     m_filter->setFilterCaseSensitivity(Qt::CaseInsensitive);
 
     m_grid->setAccessibleName(i18n("All Settings"));
-    m_grid->setCategoryDrawer(new OxygenDrawer(m_grid));
-    m_grid->setViewMode(QListView::IconMode);
-    m_grid->setMovement(QListView::Static);
-    m_grid->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_grid->setFrameShape(QFrame::NoFrame);
-    m_grid->setMouseTracking(true);
-    m_grid->setItemDelegate(new IconDelegate(m_grid));
-    m_grid->setIconSize(QSize(32, 32));
-    m_grid->setCategorySpacing(6);
-    auto icons = new KCategorizedSortFilterProxyModel(this);
-    icons->setCategorizedModel(true);
-    m_sections = new IconSections(m_filter, m_grid, icons);
+    m_sections = new IconSections(m_filter, this);
+    m_grid->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_grid->setSource(QUrl(u"qrc:/qt/qml/org/kde/oxygen/systemsettings/IconGrid.qml"_s));
+    if (!m_grid->rootObject()) {
+        qFatal("Could not load the Icon View grid");
+    }
+    m_grid->rootObject()->setProperty("navigation", QVariant::fromValue(this));
+    m_grid->rootObject()->setProperty("titles", m_sections->sectionTitles());
     sizeGrid();
-    // KCategorizedView keeps a non-persistent hover index. Clear it while
-    // the proxy index still belongs to the old grid, before the proxy resets.
-    connect(m_sections, &QAbstractItemModel::modelAboutToBeReset, m_grid, [this] {
-        QEvent leave(QEvent::Leave);
-        QCoreApplication::sendEvent(m_grid, &leave);
-    });
-    icons->setSourceModel(m_sections);
-    m_grid->setModel(icons);
-    static_cast<IconGrid *>(m_grid)->trackSwitches(m_sections, controller);
-    m_groupSidebar = new GroupSidebar(sidebar->engine(), m_grid, this, controller->moduleView());
-    m_groupSidebar->title->installEventFilter(this);
-    m_groupSidebar->list->installEventFilter(this);
+    m_groupSidebar = new GroupSidebar(sidebar->engine(), m_sections, this, controller->moduleView());
+    m_groupSidebar->installEventFilter(this);
     content->removeWidget(sidebar);
-    controller->moduleView()->setNavigation(sidebar, m_groupSidebar);
-    connect(m_groupSidebar->title, &QToolButton::clicked, this, [this] {
-        if (inGroup() && m_page.isValid()) {
-            openGroup(m_sections->groupPage());
-        }
-    });
-
+    controller->moduleView()->setNavigation(sidebar, m_groupSidebar, m_tree);
     sidebar->rootObject()->setProperty("groupNavigation", QVariant::fromValue(this));
     m_tree->setAccessibleName(i18n("Settings pages"));
     m_tree->setHeaderHidden(true);
     m_tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tree->setIconSize(QSize(22, 22));
-    m_tree->setFixedWidth(15 * em);
+    m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setModel(m_filter);
-    connect(m_sections, &QAbstractItemModel::rowsInserted, this, [this] {
+    connect(m_sections, &QAbstractItemModel::modelReset, this, [this] {
         if (isIconView() && m_sections->groupPage().isValid()) {
             updateWidgets();
         }
@@ -2190,28 +1743,15 @@ ClassicNavigation::ClassicNavigation(SidebarMode *controller,
         }
     }, Qt::QueuedConnection);
     connect(controller, &SidebarMode::defaultsIndicatorsVisibleChanged, this, [this] {
-        m_grid->viewport()->update();
         m_tree->viewport()->update();
     });
-    for (QAbstractItemView *list : {static_cast<QAbstractItemView *>(m_tree), static_cast<QAbstractItemView *>(m_grid)}) {
-        if (!list->style()->styleHint(QStyle::SH_ItemView_ActivateItemOnSingleClick, nullptr, list)) {
-            connect(list, &QAbstractItemView::clicked, this, &ClassicNavigation::activate);
-        }
-        connect(list, &QAbstractItemView::activated, this, [this, list](const QModelIndex &index) {
-            if (list->isVisible()) {
-                activate(index);
-            }
-        });
+    if (!m_tree->style()->styleHint(QStyle::SH_ItemView_ActivateItemOnSingleClick, nullptr, m_tree)) {
+        connect(m_tree, &QAbstractItemView::clicked, this, &ClassicNavigation::activate);
     }
-    connect(m_search, &QLineEdit::textChanged, this, [this](const QString &text) {
-        m_filter->setFilterFixedString(text.trimmed());
-        if (m_layout == Tree && !text.isEmpty()) {
-            m_tree->expandAll();
+    connect(m_tree, &QAbstractItemView::activated, this, [this](const QModelIndex &index) {
+        if (m_tree->isVisible()) {
+            activate(index);
         }
-        updateWidgets();
-    });
-    connect(m_search, &QLineEdit::returnPressed, this, [this] {
-        activate(m_filter->index(0, 0));
     });
     connect(controller->moduleView(), &ModuleView::closeRequest, this, [this] {
         if (m_layout == Icons) {
@@ -2241,7 +1781,7 @@ bool ClassicNavigation::eventFilter(QObject *watched, QEvent *event)
 {
     // Handle Back when the icon panel has focus. Leave shortcuts inside
     // a settings page to the module itself.
-    if ((watched == m_groupSidebar->list || watched == m_groupSidebar->title) && inGroup()
+    if (watched == m_groupSidebar && inGroup()
         && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
         auto *key = static_cast<QKeyEvent *>(event);
         if (key->matches(QKeySequence::Back) || key->key() == Qt::Key_Escape) {
@@ -2270,18 +1810,21 @@ bool ClassicNavigation::overview()
     modules->hide();
     m_page = QModelIndex();
     m_hasPage = false;
+    if (m_layout == Tree) {
+        QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "clearSearch");
+    }
     m_layout = Icons;
     m_sections->setGroup({});
+    updateWidgets();
     if (group.isValid()) {
-        for (int row = 0; row < m_grid->model()->rowCount(); ++row) {
-            const auto idx = m_grid->model()->index(row, 0);
+        for (int row = 0; row < m_sections->rowCount(); ++row) {
+            const auto idx = m_sections->index(row, 0);
             if (idx.data(IconSections::GroupRole).toModelIndex() == group) {
-                m_grid->setCurrentIndex(idx);
+                QMetaObject::invokeMethod(m_grid->rootObject(), "selectRow", Q_ARG(int, row), Q_ARG(bool, true));
                 break;
             }
         }
     }
-    updateWidgets();
     giveFocus();
     Q_EMIT m_controller->viewChanged(false);
     m_slide->back(previous);
@@ -2309,9 +1852,8 @@ void ClassicNavigation::choose(Layout layout)
         updateWidgets();
         return;
     }
+    QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "clearSearch");
     m_layout = layout;
-    m_search->clear();
-    QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
     if (layout == Sidebar && m_page.isValid()) {
         m_sections->selectParent(m_filter->mapFromSource(m_page), true);
     } else if (layout == Sidebar && inGroup()) {
@@ -2356,7 +1898,7 @@ void ClassicNavigation::showGroup(const QModelIndex &group, const QModelIndex &h
 {
     auto *modules = m_controller->moduleView();
     pageLoading(group.data(Qt::DisplayRole).toString());
-    QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+    QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "clearSearch");
     m_sections->setGroup(group, m_layout == Sidebar);
     modules->closeModules();
     m_page = QModelIndex();
@@ -2364,8 +1906,8 @@ void ClassicNavigation::showGroup(const QModelIndex &group, const QModelIndex &h
     const auto title = heading.isValid() ? heading.data().toString() : m_sections->groupTitle();
     QList<QPersistentModelIndex> pages;
     // The pinned parent spans every page. A subgroup ends at the next heading.
-    for (int row = heading.row() + 1; row < m_grid->model()->rowCount(); ++row) {
-        const auto child = m_grid->model()->index(row, 0);
+    for (int row = heading.row() + 1; row < m_sections->rowCount(); ++row) {
+        const auto child = m_sections->index(row, 0);
         if (child.data(IconSections::SidebarHeadingRole).toBool()) {
             if (heading.isValid()) {
                 break;
@@ -2375,8 +1917,8 @@ void ClassicNavigation::showGroup(const QModelIndex &group, const QModelIndex &h
         pages.append(child.data(IconSections::MenuIndexRole).toModelIndex());
     }
     auto openChild = [this](const QString &id) {
-        for (int row = 0; inGroup() && row < m_grid->model()->rowCount(); ++row) {
-            const auto idx = m_grid->model()->index(row, 0);
+        for (int row = 0; inGroup() && row < m_sections->rowCount(); ++row) {
+            const auto idx = m_sections->index(row, 0);
             const auto page = idx.data(IconSections::MenuIndexRole).toModelIndex();
             auto *item = page.data(MenuModel::MenuItemRole).value<MenuItem *>();
             if (item && item->metaData().pluginId() == id) {
@@ -2411,7 +1953,7 @@ QAbstractItemModel *ClassicNavigation::sidebarPages() const
     if (m_layout != Sidebar) {
         return nullptr;
     }
-    return inGroup() ? m_grid->model() : m_modulePages.data();
+    return inGroup() ? static_cast<QAbstractItemModel *>(m_sections) : m_modulePages.data();
 }
 
 int ClassicNavigation::sidebarRow() const
@@ -2513,7 +2055,7 @@ void ClassicNavigation::openGroupPage(int row)
         m_modulePageRow = row;
         Q_EMIT sidebarSelectionChanged();
     } else if (inGroup()) {
-        const auto item = m_grid->model()->index(row, 0);
+        const auto item = m_sections->index(row, 0);
         if (m_layout == Sidebar && item.data(IconSections::SidebarHeadingRole).toBool()) {
             if (row == sidebarPageRow() || !m_controller->moduleView()->resolveChanges()) {
                 Q_EMIT sidebarSelectionChanged();
@@ -2529,7 +2071,7 @@ void ClassicNavigation::openGroupPage(int row)
 void ClassicNavigation::activate(QModelIndex index)
 {
     const auto clicked = index;
-    if (index.model() == m_grid->model()) {
+    if (index.model() == m_sections) {
         if (!(index.flags() & Qt::ItemIsEnabled)) {
             return;
         }
@@ -2551,7 +2093,7 @@ void ClassicNavigation::activate(QModelIndex index)
         return;
     }
     const auto old = inGroup() ? activeIcon() : QModelIndex();
-    if ((inGroup() && clicked.model() == m_grid->model() && clicked == old) || !m_controller->moduleView()->resolveChanges()) {
+    if ((inGroup() && clicked.model() == m_sections && clicked == old) || !m_controller->moduleView()->resolveChanges()) {
         selectPage();
         return;
     }
@@ -2562,7 +2104,7 @@ void ClassicNavigation::activate(QModelIndex index)
         }
         if (home) {
             const auto group = m_sections->parentGroup(target);
-            QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+            QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "clearSearch");
             m_sections->setGroup(group);
         }
         loadPage(target);
@@ -2606,7 +2148,7 @@ void ClassicNavigation::pageOpened(QModelIndex index)
     m_subgroup = QModelIndex();
     m_hasPage = true;
     if (m_layout == Icons) {
-        QMetaObject::invokeMethod(m_iconHeader->rootObject(), "clearSearch");
+        QMetaObject::invokeMethod(m_navigationHeader->rootObject(), "clearSearch");
     }
     updateWidgets();
     if (isIconView()) {
@@ -2617,8 +2159,8 @@ void ClassicNavigation::pageOpened(QModelIndex index)
 QModelIndex ClassicNavigation::activeIcon() const
 {
     const auto page = m_filter->mapFromSource(m_page);
-    for (int row = 0; page.isValid() && row < m_grid->model()->rowCount(); ++row) {
-        const auto idx = m_grid->model()->index(row, 0);
+    for (int row = 0; page.isValid() && row < m_sections->rowCount(); ++row) {
+        const auto idx = m_sections->index(row, 0);
         if (idx.data(IconSections::MenuIndexRole).toModelIndex() == page) {
             return idx;
         }
@@ -2645,15 +2187,23 @@ void ClassicNavigation::selectPage()
     }
 }
 
-void ClassicNavigation::filterIcons(const QString &text)
+void ClassicNavigation::filterPages(const QString &text)
 {
-    auto *header = m_iconHeader->rootObject();
+    if (m_layout == Tree) {
+        m_filter->setFilterFixedString(text.trimmed());
+        if (!text.isEmpty()) {
+            m_tree->expandAll();
+        }
+        selectPage();
+        return;
+    }
+    auto *header = m_navigationHeader->rootObject();
     m_sections->search(text.trimmed(), header->property("fadeDuration").toInt());
     updateWidgets();
     const auto best = bestIcon();
     header->setProperty("noMatches", !text.trimmed().isEmpty() && !m_sections->searchDeferred() && !best.isValid());
     if (inOverview() && best.isValid()) {
-        m_grid->scrollTo(best, QAbstractItemView::EnsureVisible);
+        QMetaObject::invokeMethod(m_grid->rootObject(), "selectRow", Q_ARG(int, best.row()), Q_ARG(bool, false));
     }
 }
 
@@ -2662,7 +2212,7 @@ QModelIndex ClassicNavigation::bestIcon() const
     if (m_sections->searchDeferred()) {
         return {};
     }
-    const auto *model = m_grid->model();
+    const auto *model = m_sections;
     QModelIndex best;
     int bestRank = 0;
     for (int row = 0; row < model->rowCount(); ++row) {
@@ -2676,8 +2226,32 @@ QModelIndex ClassicNavigation::bestIcon() const
     return best;
 }
 
-void ClassicNavigation::firstIcon(bool open)
+void ClassicNavigation::openIcon(int row)
 {
+    if (inOverview()) {
+        activate(m_sections->index(row, 0));
+    }
+}
+
+void ClassicNavigation::openGroupOverview()
+{
+    if (inGroup() && m_page.isValid()) {
+        openGroup(m_sections->groupPage());
+    }
+}
+
+void ClassicNavigation::firstResult(bool open)
+{
+    if (m_layout == Tree) {
+        const auto first = m_filter->index(0, 0);
+        if (open) {
+            activate(first);
+        } else if (first.isValid()) {
+            m_tree->setCurrentIndex(first);
+            m_tree->setFocus(Qt::TabFocusReason);
+        }
+        return;
+    }
     const auto index = bestIcon();
     if (!inOverview() || !index.isValid()) {
         return;
@@ -2688,7 +2262,7 @@ void ClassicNavigation::firstIcon(bool open)
         const bool exact = index.data(IconSections::MatchRankRole).toInt() == IconSections::ExactMatch;
         activate(exact ? index.data(IconSections::MenuIndexRole).toModelIndex() : index);
     } else {
-        m_grid->setCurrentIndex(index);
+        QMetaObject::invokeMethod(m_grid->rootObject(), "selectRow", Q_ARG(int, index.row()), Q_ARG(bool, true));
         m_grid->setFocus();
     }
 }
@@ -2696,47 +2270,49 @@ void ClassicNavigation::firstIcon(bool open)
 void ClassicNavigation::sizeGrid()
 {
     const int em = m_grid->fontMetrics().height();
-    const auto *drawer = m_grid->categoryDrawer();
-    const int available = m_iconHeader->parentWidget()->width() - 2 * m_grid->categorySpacing()
-        - drawer->leftMargin() - drawer->rightMargin()
+    const int available = m_navigationHeader->parentWidget()->width() - 26
         - m_grid->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_grid);
     const int minimum = qMax(96, qRound(em * 5.5));
-    const int cell = qBound(minimum, available / IconSections::MaxColumns, qMax(minimum, 8 * em));
-    m_sections->setGridMetrics(QSize(cell, 46 + em * 3), qMax(cell, available));
+    const int cell = qBound(minimum, available / IconSections::MaxColumns, qMax(minimum, 10 * em));
+    m_grid->rootObject()->setProperty("cellWidth", cell);
+    m_grid->rootObject()->setProperty("gridWidth", qMax(cell, available));
+    const int iconSize = m_grid->rootObject()->property("iconSize").toInt();
+    m_sections->setGridMetrics(QSize(cell, iconSize + 14 + em * 3), qMax(cell, available));
 }
 
 void ClassicNavigation::layoutHeader()
 {
-    auto header = m_iconHeader->rootObject();
-    auto host = m_iconHeader->parentWidget();
+    auto header = m_navigationHeader->rootObject();
+    auto host = m_navigationHeader->parentWidget();
     const int height = qRound(m_controller->headerHeight());
-    header->setProperty("panelWindowWidth", inGroup() ? host->width() : 0);
+    header->setProperty("panelWindowWidth", (m_layout == Tree || inGroup()) ? host->width() : 0);
     const int column = header->property("columnWidth").toInt();
     m_groupSidebar->setFixedWidth(column);
+    m_tree->setFixedWidth(column);
     sizeGrid();
     const int width = inOverview() ? host->width() : column;
     const int inset = isIconView() && m_hasPage && !inGroup() ? column : 0;
     m_slide->setContentsMargins(0, inOverview() ? height : 0, 0, 0);
     m_controller->moduleView()->setHeaderInset(inset);
     header->setProperty("overview", inOverview());
+    header->setProperty("treeView", m_layout == Tree);
     header->setProperty("inset", inset);
-    m_iconHeader->resize(width, height);
-    m_iconHeader->move(host->isRightToLeft() ? host->width() - width : 0, 0);
+    m_navigationHeader->resize(width, height);
+    m_navigationHeader->move(host->isRightToLeft() ? host->width() - width : 0, 0);
 }
 
 void ClassicNavigation::updateWidgets()
 {
     m_layouts->actions().at(m_layout)->setChecked(true);
-    m_toolbar->setVisible(m_layout == Tree);
     // A hidden QQuickWidget can still claim Ctrl+F through its SearchField.
     // Keep the shared divider color independent of the search field's state.
     m_sidebar->rootObject()->setProperty("navigationEnabled", m_layout == Sidebar);
     m_sidebar->setVisible(m_layout == Sidebar);
-    m_iconHeader->setVisible(isIconView());
-    m_slide->showBody(!inOverview() || m_sections->rowCount() == 0);
+    m_navigationHeader->setVisible(m_layout != Sidebar);
+    m_slide->showBody(!inOverview());
     m_groupSidebar->showGroup(isIconView() && inGroup(), m_sections->groupTitle(), m_sections->groupIconName());
-    m_grid->setVisible(inOverview() && m_sections->rowCount() > 0);
-    m_empty->setVisible(inOverview() && m_sections->rowCount() == 0);
+    m_grid->rootObject()->setProperty("pages", QVariant::fromValue<QAbstractItemModel *>(inOverview() ? m_sections : nullptr));
+    m_grid->setVisible(inOverview());
     m_tree->setVisible(m_layout == Tree);
     QObject *stack = nullptr;
     if (isIconView() && !inOverview()) {
@@ -2749,10 +2325,10 @@ void ClassicNavigation::updateWidgets()
             }
         }
     }
-    m_iconHeader->rootObject()->setProperty("moduleStack", QVariant::fromValue(stack));
+    m_navigationHeader->rootObject()->setProperty("moduleStack", QVariant::fromValue(stack));
     layoutHeader();
-    if (isIconView()) {
-        m_iconHeader->raise();
+    if (m_layout != Sidebar) {
+        m_navigationHeader->raise();
     }
     selectPage();
 }
@@ -2788,5 +2364,6 @@ void OxygenCategoryTitle::paint(QPainter *painter)
     option.direction = QGuiApplication::layoutDirection();
     painter->setFont(QGuiApplication::font());
     option.fontMetrics = painter->fontMetrics();
-    OxygenDrawer::paintGroup(m_text, QIcon::fromTheme(m_iconName), option, painter, m_selected, m_hovered, m_pressed);
+    option.rect.adjust(OxygenDrawer::margin, OxygenDrawer::margin, -OxygenDrawer::margin, 0);
+    OxygenDrawer::paintTitle(m_text, option, painter);
 }

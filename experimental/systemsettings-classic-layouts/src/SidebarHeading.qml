@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
 import org.kde.oxygen.systemsettings
 
 QQC2.ItemDelegate {
@@ -12,24 +13,25 @@ QQC2.ItemDelegate {
     Accessible.name: text
     Accessible.description: i18n("Open common controls for %1", text)
     Accessible.onPressAction: clicked()
+    Kirigami.Theme.colorSet: Kirigami.Theme.View
+    Kirigami.Theme.inherit: false
+    font.bold: true
     implicitHeight: caption.implicitHeight
-    // The common title painter owns the margins in both views.
-    topPadding: 0
-    bottomPadding: 0
-    leftPadding: 0
-    rightPadding: 0
-    topInset: 0
-    bottomInset: 0
-    leftInset: 0
-    rightInset: 0
-    background: Rectangle { color: groupTitle.palette.base }
-    contentItem: OxygenCategoryTitle {
+
+    // Keep pinned headings opaque while rows scroll underneath them.
+    Rectangle {
+        anchors.fill: parent
+        z: -2
+        color: groupTitle.Kirigami.Theme.backgroundColor
+    }
+
+    // Leave selection, hover and press feedback to the same ItemDelegate
+    // style as the child rows. Only idle headings have the recessed edge.
+    OxygenCategoryTitle {
         id: caption
-        text: groupTitle.text
-        iconName: groupTitle.icon.name
-        selected: groupTitle.highlighted
-        hovered: groupTitle.hovered
-        pressed: groupTitle.down
+        anchors.fill: parent
+        z: -0.5
+        visible: !groupTitle.highlighted && !groupTitle.hovered && !groupTitle.down && !groupTitle.visualFocus
     }
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()

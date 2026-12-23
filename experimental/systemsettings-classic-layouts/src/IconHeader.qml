@@ -13,6 +13,8 @@ Kirigami.AbstractApplicationHeader {
     property QtObject navigation
     property QtObject moduleStack
     property bool overview: true
+    property bool treeView: false
+    readonly property bool showSearch: overview || treeView
     property bool noMatches: false
     readonly property int fadeDuration: Kirigami.Units.longDuration
     property int inset: 0
@@ -61,21 +63,21 @@ Kirigami.AbstractApplicationHeader {
             Kirigami.SearchField {
                 id: search
                 Layout.fillWidth: true
-                visible: header.overview
-                onTextChanged: header.navigation?.filterIcons(text)
+                visible: header.showSearch
+                onTextChanged: header.navigation?.filterPages(text)
                 // Filter on typing, but open only on an explicit Enter.
                 autoAccept: false
                 focusSequences: [] // Ctrl+F also works from an open module.
-                Keys.onReturnPressed: header.navigation.firstIcon(true)
-                Keys.onEnterPressed: header.navigation.firstIcon(true)
-                Keys.onDownPressed: header.navigation.firstIcon(false)
+                Keys.onReturnPressed: header.navigation.firstResult(true)
+                Keys.onEnterPressed: header.navigation.firstResult(true)
+                Keys.onDownPressed: header.navigation.firstResult(false)
                 KeyNavigation.right: menuButton
             }
 
             QQC.ToolButton {
                 id: back
                 Layout.fillWidth: true
-                visible: !header.overview
+                visible: !header.showSearch
                 implicitHeight: menuButton.implicitHeight
                 Accessible.name: overviewLabel.text
                 // Match SubCategoryPage. Some native styles paint the button's
@@ -100,7 +102,7 @@ Kirigami.AbstractApplicationHeader {
 
             HamburgerMenuButton {
                 id: menuButton
-                KeyNavigation.left: header.overview ? search : back
+                KeyNavigation.left: header.showSearch ? search : back
             }
         }
 

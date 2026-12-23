@@ -24,7 +24,7 @@ target_sources(${PROJECT_NAME} PRIVATE
 )
 ecm_target_qml_sources(${PROJECT_NAME} SOURCES
     CategoriesPage.qml CategoryItem.qml HamburgerMenuButton.qml
-    IconHeader.qml GroupSidebar.qml QuickSwitch.qml BluetoothSwitch.qml
+    IconHeader.qml IconGrid.qml GroupSidebar.qml QuickSwitch.qml BluetoothSwitch.qml
     NetworkSwitch.qml SoundSwitch.qml ThunderboltSwitch.qml
     IntroPage.qml Main.qml SideBarItem.qml SidebarHeading.qml SubCategoryPage.qml
     RESOURCES images/plasma-logo.svg

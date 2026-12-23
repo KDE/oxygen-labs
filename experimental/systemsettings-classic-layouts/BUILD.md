@@ -234,9 +234,11 @@ binary and desktop launcher untouched.
   and confirm that the page still appears in the results.
   Search and Back should slide over a stationary gradient. Widen the window
   to show both columns and check that the glow stays centred on the window.
-- Switch layouts using the menu next to Search in Icon View and Sidebar
-  View, or **Configure** in Classic Tree View. Restart the preview to
-  check that it remembers your choice.
+- Switch layouts using the menu next to Search in all three views.
+  In Classic Tree View, check that Search sits above the tree on the
+  same row as the page title. Press Ctrl+F, type a page name and press
+  Enter to open the first match. Restart the preview to check that it
+  remembers your layout.
 - In Icon View, open Animations, Spell Check and Screen Edges. Check that
   **All Settings**, the menu and the module title share a single row. Resize
   the window and switch to Sidebar View to check the title position.

@@ -12,7 +12,8 @@ Item {
     property QtObject navigation
     property var pages: null
     property int selectedRow: -1
-    readonly property color dividerColor: divider.color
+    property string groupName
+    property string groupIcon
 
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -26,8 +27,18 @@ Item {
             list.positionViewAtBeginning();
     }
 
+    SidebarHeading {
+        id: heading
+        width: parent.width
+        text: sidebar.groupName
+        icon.name: sidebar.groupIcon
+        highlighted: sidebar.selectedRow < 0
+        onClicked: sidebar.navigation.openGroupOverview()
+    }
+
     Kirigami.ScrollablePage {
         anchors.fill: parent
+        anchors.topMargin: heading.height
         Kirigami.Theme.colorSet: Kirigami.Theme.View
         Kirigami.Theme.inherit: false
 

@@ -10,13 +10,9 @@
 class QAction;
 class QActionGroup;
 class QSortFilterProxyModel;
-class KCategorizedView;
 class MenuProxyModel;
 class QHBoxLayout;
-class QLabel;
-class QLineEdit;
 class QMenu;
-class QToolBar;
 class QQuickWidget;
 class QTreeView;
 class QVBoxLayout;
@@ -32,10 +28,6 @@ class OxygenCategoryTitle : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QString text MEMBER m_text NOTIFY appearanceChanged)
-    Q_PROPERTY(QString iconName MEMBER m_iconName NOTIFY appearanceChanged)
-    Q_PROPERTY(bool selected MEMBER m_selected NOTIFY appearanceChanged)
-    Q_PROPERTY(bool hovered MEMBER m_hovered NOTIFY appearanceChanged)
-    Q_PROPERTY(bool pressed MEMBER m_pressed NOTIFY appearanceChanged)
 public:
     explicit OxygenCategoryTitle(QQuickItem *parent = nullptr);
     void paint(QPainter *painter) override;
@@ -45,10 +37,6 @@ Q_SIGNALS:
 
 private:
     QString m_text;
-    QString m_iconName;
-    bool m_selected = false;
-    bool m_hovered = false;
-    bool m_pressed = false;
 };
 
 // The three layouts share the same ModuleView, menu and unsaved changes handling.
@@ -73,6 +61,7 @@ public:
     void pageOpened(QModelIndex index);
     void giveFocus();
     bool inOverview() const;
+    bool isTreeView() const { return m_layout == Tree; }
     bool isIconView() const { return m_layout == Icons; }
     Q_INVOKABLE bool overview();
     Q_INVOKABLE QString moduleIconName(QObject *module) const;
@@ -85,8 +74,10 @@ public:
     Q_INVOKABLE void registerModulePages(QAbstractItemModel *pages);
     Q_INVOKABLE void openSidebarItem(int row);
     Q_INVOKABLE void openGroupPage(int row);
-    Q_INVOKABLE void filterIcons(const QString &text);
-    Q_INVOKABLE void firstIcon(bool open);
+    Q_INVOKABLE void filterPages(const QString &text);
+    Q_INVOKABLE void openIcon(int row);
+    Q_INVOKABLE void openGroupOverview();
+    Q_INVOKABLE void firstResult(bool open);
 
 Q_SIGNALS:
     void sidebarSelectionChanged();
@@ -122,16 +113,13 @@ private:
     int m_modulePageRow = -1;
     Layout m_layout = Icons;
     bool m_hasPage = false;
-    QToolBar *m_toolbar;
     QActionGroup *m_layouts;
-    QQuickWidget *m_iconHeader;
+    QQuickWidget *m_navigationHeader;
     IconPageSlide *const m_slide;
     SettingsPageTransition *const m_pageTransition;
-    QLineEdit *m_search;
     QSortFilterProxyModel *m_filter;
     IconSections *m_sections;
-    KCategorizedView *m_grid;
+    QQuickWidget *m_grid;
     GroupSidebar *m_groupSidebar;
     QTreeView *m_tree;
-    QLabel *m_empty;
 };

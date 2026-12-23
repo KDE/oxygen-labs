@@ -115,14 +115,15 @@ archives from the links above.
 These screenshots show the standalone prototype with the Oxygen style,
 colours, icons and window decoration.
 
-Use the menu beside Search in Icon View or Sidebar View to switch layouts.
+Use the menu beside Search to switch layouts in all three views.
 On an open Icon View page, the menu stays beside **All Settings** and the
-module title shares the same row. Classic Tree View keeps **Configure**.
+module title shares the same row. In Classic Tree View, Search stays above
+the tree alongside the current page title.
 
 ### Icon View
 
-Each section holds up to seven icons. Open a group to see frequently used
-controls. **Text & Fonts** lets you change general, fixed-width and menu
+Each section shows up to seven 48×48 icons. Rows wrap in narrower
+windows. Open a group to see frequently used controls. **Text & Fonts** lets you change general, fixed-width and menu
 fonts. **Default Applications** lets you choose a browser, email client,
 file manager and PDF reader. Available controls depend on installed modules
 and hardware.

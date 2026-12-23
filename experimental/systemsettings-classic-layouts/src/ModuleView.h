@@ -127,7 +127,7 @@ public:
     QWidget *pageArea() const;
     std::shared_ptr<QQmlEngine> qmlEngine() const;
     void showGroup(KCModule *module);
-    void setNavigation(QQuickWidget *sidebar, QWidget *grid);
+    void setNavigation(QQuickWidget *sidebar, QWidget *grid, QWidget *tree);
 
     void setActiveModule(const QString &pluginId);
 

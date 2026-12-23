@@ -729,12 +729,13 @@ void ModuleView::showGroup(KCModule *module)
     stateChanged();
 }
 
-// Both lists sit above the buttons. Only the icon list needs space for an overlaid header.
-void ModuleView::setNavigation(QQuickWidget *sidebar, QWidget *grid)
+// The tree and icon group list share the column below the navigation header.
+void ModuleView::setNavigation(QQuickWidget *sidebar, QWidget *grid, QWidget *tree)
 {
     d->mButtons->setDividerSource(sidebar->rootObject());
     d->mContent->insertWidget(0, sidebar);
     d->mGridColumn->addWidget(grid);
+    d->mGridColumn->addWidget(tree);
 }
 
 // Standalone icon pages share the title row with the navigation controls.
