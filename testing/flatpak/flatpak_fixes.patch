@@ -1,0 +1,61 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-10-23 17:00:49.486141084 +0600
++++ b/CMakeLists.txt	2026-10-23 18:46:23.703412891 +0600
+@@ -114,7 +114,6 @@
+     Completion
+     FrameworkIntegration
+     WindowSystem)
+-    find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+ 
+     # https://bugreports.qt.io/browse/QTBUG-114706
+     add_library(Qt::Core ALIAS Qt6::Core)
+@@ -127,15 +126,7 @@
+ 
+     add_subdirectory(liboxygen liboxygen6)
+     add_subdirectory(kstyle kstyle6)
+-
+-    add_subdirectory(color-schemes)
+-    add_subdirectory(cursors)
+-    add_subdirectory(desktoptheme)
+-    add_subdirectory(kdecoration)
+-    add_subdirectory(lookandfeel)
+-    add_subdirectory(wallpapers)
+-
+     ki18n_install(po)
+ endblock()
+ endif()
+ 
+diff -ruN a/kstyle/CMakeLists.txt b/kstyle/CMakeLists.txt
+--- a/kstyle/CMakeLists.txt	2026-10-23 17:02:00.724871706 +0600
++++ b/kstyle/CMakeLists.txt	2026-10-23 17:06:20.075266484 +0600
+@@ -79,29 +79,4 @@
+     endif()
+ endif()
+ 
+-install(TARGETS oxygen${QT_MAJOR_VERSION} DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles/)
+-
+-if(WIN32)
+-  # As stated in http://msdn.microsoft.com/en-us/library/4hwaceh6.aspx M_PI only gets defined
+-  # when using MSVC if _USE_MATH_DEFINES is defined (this is needed for angle.cpp)
+-  target_compile_definitions(oxygen${QT_MAJOR_VERSION} PRIVATE _USE_MATH_DEFINES _GNU_SOURCE)
+-endif()
+-
+-########### install files ###############
+-install(FILES oxygen.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
+-
+-########### subdirectories ###############
+-if(QT_MAJOR_VERSION EQUAL 6)
+-    add_subdirectory(config)
+-endif()
+-add_subdirectory(demo)
+-
+-# kcmshell6 < 6.27.0 doesn't know the --smoke-test param, so skip this test for
+-# now.
+-# TODO: Drop this when KF6_MIN_VERSION >= 6.27.0
+-if(KF6KCMUtils_VERSION VERSION_GREATER_EQUAL "6.27.0")
+-    add_test(NAME oxygenstyleconfig_smoketest COMMAND kcmshell6 -style Oxygen --smoke-test kstyle_config/kstyle_oxygen_config)
+-    set_tests_properties(oxygenstyleconfig_smoketest PROPERTIES
+-        ENVIRONMENT_MODIFICATION QT_PLUGIN_PATH=path_list_prepend:${CMAKE_BINARY_DIR}/bin
+-    )
+-endif()
++install(TARGETS oxygen${QT_MAJOR_VERSION} DESTINATION ${FLATPAK_DEST}/styles/)

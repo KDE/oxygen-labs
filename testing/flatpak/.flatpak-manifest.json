@@ -1,0 +1,34 @@
+{
+    "id": "org.kde.KStyle.Oxygen",
+    "runtime": "org.kde.Platform",
+    "branch": "6.11",
+    "build-extension": true,
+    "sdk": "org.kde.Sdk",
+    "runtime-version": "6.11",
+    "appstream-compose": false,
+    "separate-locales": false,
+    "build-options": {
+        "prefix": "/usr/share/runtime/lib/plugins/Oxygen"
+    },
+    "modules": [
+        {
+            "name": "Oxygen",
+            "buildsystem": "cmake-ninja",
+            "builddir": true,
+            "config-opts": [
+                "-DBUILD_QT6=ON",
+                "-DBUILD_QT5=OFF"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "."
+                },
+                {
+                    "type": "patch",
+                    "path": "flatpak_fixes.patch"
+                }
+            ]
+        }
+    ]
+}
