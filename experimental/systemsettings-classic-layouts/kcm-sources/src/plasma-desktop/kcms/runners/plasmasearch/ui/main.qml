@@ -73,6 +73,14 @@ KCMUtils.ScrollViewKCM {
                 model: delegateItem.modelObject
                 width: pluginSelector.width
                 property var drag: Kirigami.ListItemDragHandle {
+                    // The handle draws its own icon. Some desktop styles also
+                    // paint the button text when the native icon is empty.
+                    Component.onCompleted: {
+                        if (this instanceof QQC2.ToolButton) {
+                            Accessible.name = this.text
+                            this.text = ""
+                        }
+                    }
                     property int dropNewIndex
                     listItem: pluginDelegate
                     listView: pluginSelector
