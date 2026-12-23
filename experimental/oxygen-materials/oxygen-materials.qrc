@@ -5,14 +5,21 @@
         <file>OpacityMaskBlue.qml</file>
         <file>RoundedRectShape.qml</file>
         <file>WindowRect.qml</file>
-        <file>images/image1.png</file>
         <file>images/darkWindow.png</file>
+        <file>images/image1.png</file>
         <file>images/texture.png</file>
         <file>images/texture2.png</file>
+        <file>oxygen-materials.qml</file>
+        <file>oxygen-materials.qmlproject</file>
         <file>qq2Styling/ButtonShape.qml</file>
         <file>qq2Styling/ButtonShapeGlow.qml</file>
         <file>qq2Styling/CollapseButton.qml</file>
-        <file>oxygen-materials.qml</file>
-        <file>oxygen-materials.qmlproject</file>
+        <file>screenshots/cutout.png</file>
+        <file>screenshots/overview.png</file>
+        <file>screenshots/press-left.png</file>
+        <file>screenshots/press-right.png</file>
+        <file>screenshots/pressed.png</file>
+        <file>screenshots/raised.png</file>
+        <file>screenshots/rest.png</file>
     </qresource>
 </RCC>
