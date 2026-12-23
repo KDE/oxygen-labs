@@ -12,8 +12,12 @@ settings modules. Some controls take effect before you press **Apply**.
 
 ## Rebuild the Oxygen prototype
 
-From `experimental/systemsettings-classic-layouts/`, run the following
-commands after installing the [dependencies](#dependencies).
+Build directly from the directory containing this file. You can copy
+`experimental/systemsettings-classic-layouts/` out of Oxygen Labs and
+build it on its own. The standard build needs no patches, Git history,
+`dist/` archives or other Oxygen Labs projects.
+
+After installing the [dependencies](#dependencies), run
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -38,8 +42,9 @@ entry. `./prototype run` runs the assembled app without installing it.
 
 The default build includes the editable KCM forms in a private
 `layouts.rcc`. Configure a separate build with `-DOXYGEN_LOCAL_FORMS=OFF`
-to use only the installed forms. CMake tracks edits to the resource
-files. Reconfigure after adding or removing files from a module.
+to use only the installed forms. This is useful if a newer Plasma release
+changes the interface between a module and its QML form. CMake tracks
+edits to the resource files. Reconfigure after adding or removing files from a module.
 
 ### Native Backups and Wallpaper plugins
 
@@ -89,7 +94,7 @@ capture returns status 1. A file or argument error returns status 2.
 
 ## Dependencies
 
-Use a Plasma 6 desktop with its settings modules. The source requires
+Use Plasma 6.8 or later with its settings modules. The source requires
 a C++20 compiler, CMake 3.19 or later, Qt 6.11
 or later, KDE Frameworks and Extra CMake Modules 6.30 or later, and Plasma
 Activities 6.8 or later. The standard build uses Python 3, Ninja and
@@ -115,11 +120,11 @@ Icon View once without changing the saved layout.
 The preview uses your active Plasma icon theme in every layout. To use
 your desktop's widget style and colours too, run `./preview --system-style`.
 
-This project was built on Manjaro with GCC 16.2, Qt 6.12, KDE Frameworks 6.31
-and Plasma 6.8.2. The test desktop also has the Oxygen Labs window styling
-patches for Oxygen, Kirigami and QQC2 Desktop Style. The preview lets styled
-windows draw behind Qt Widgets headers. The installed styles determine how Qt Quick
-pages draw the gradient. The launcher leaves those system packages untouched.
+The project version 6.8.2 identifies the source baseline. CMake accepts
+newer versions of the dependencies listed above. The application uses
+your installed settings modules and desktop theme. The preview can use
+Oxygen when available. Window gradients may differ from the screenshots
+depending on the installed styles.
 
 ## Source and offline builds
 
@@ -130,53 +135,6 @@ The [CMake project](CMakeLists.txt) uses the local [sources](src/),
 [categories](categories/) and [forms](kcm-sources/). A clean checkout
 builds offline with the dependencies installed. No previous build cache
 is required. Edit the sources directly.
-
-The two optional upstream experiments below are independent of this
-application. Their standalone instructions use additional build tools.
-
-## Optional Backups module
-
-The installed Backups module can block the GUI thread while it checks
-for backup tools and scans folders. To test the responsive version, build
-the [Kup patch](kup-6.8.2.patch) against Plasma 6.8.2. This also requires
-the Kup build dependencies, including libgit2, Plasma, Solid and KIdleTime.
-The following commands build only the settings module in the preview
-cache. They leave the backup daemon and installed plugins untouched.
-
-```bash
-mkdir -p .preview
-kup=$(mktemp -d .preview/kup.XXXXXXXX)
-curl -fL https://download.kde.org/stable/plasma/6.8.2/kup-6.8.2.tar.xz -o "$kup/kup.tar.xz"
-echo "413d5edebd5590d47a274f26d8a5e92bb17808263e25e78fd6fe0b28ca0923f2  $kup/kup.tar.xz" | sha256sum -c - &&
-    tar -xf "$kup/kup.tar.xz" -C "$kup" --strip-components=1 &&
-    patch -d "$kup" -p1 < kup-6.8.2.patch &&
-    cmake -S "$kup" -B "$kup/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr &&
-    cmake --build "$kup/build" --target kcm_kup --parallel 4
-QT_PLUGIN_PATH="$PWD/$kup/build/bin${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" SYSTEMSETTINGS_PREVIEW_ICONS=1 ./preview kcm_kup
-```
-
-The plugin search path applies to that launch only. Use **All Settings**
-to return to the grid and open **Backups** again to check the animation.
-
-## Build only the Oxygen fix
-
-For regular KDE System Settings with the original sidebar, you can build the
-Oxygen patch independently. From the project directory,
-run the following commands.
-
-```bash
-work=$(mktemp -d)
-git clone --depth 1 --branch v6.8.2 https://invent.kde.org/plasma/systemsettings.git "$work/source"
-patch -d "$work/source" -p1 < systemsettings-oxygen-6.8.2.patch
-cmake -S "$work/source" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
-cmake --build "$work/build" --target systemsettings --parallel 4
-"$work/build/bin/systemsettings" kcm_spellchecking
-```
-
-This version uses KDE's normal application ID, settings and single-instance
-behaviour. Close regular System Settings before launching it, otherwise KDE
-may bring the existing window forward. The commands leave the installed
-binary and desktop launcher untouched.
 
 ## Verify the result
 

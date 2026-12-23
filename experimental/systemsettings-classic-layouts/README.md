@@ -43,7 +43,10 @@ compact spacing.
 
 ## Install the optional app
 
-From this directory, build and install the app for your account.
+On Plasma 6.8 or later, build and install the app for your account from
+this directory. The [standalone build](BUILD.md#rebuild-the-oxygen-prototype)
+uses your installed KDE libraries and settings modules. It requires no
+patches or other Oxygen Labs projects.
 
 ```bash
 ./prototype install
@@ -53,7 +56,7 @@ The [CMake project](CMakeLists.txt) builds the application directly from
 [src](src/). With the [dependencies](BUILD.md#dependencies) installed,
 the build works offline. It includes the shared forms, its own category
 files and the KDE launcher. The optional native Backups and Wallpaper plugins
-have [separate build steps](BUILD.md#rebuild-the-oxygen-prototype).
+have [separate build steps](BUILD.md#native-backups-and-wallpaper-plugins).
 
 Open **System Settings (Oxygen Prototype)** in the KDE application launcher
 or run `~/.local/bin/oxygen-systemsettings-prototype`. The prototype follows
@@ -79,7 +82,10 @@ the app using `~/.local/lib/oxygen-systemsettings-prototype/prototype uninstall`
 
 The app and development preview share one executable and keep separate
 preferences. Use `./preview --installed` for a comparison with the desktop's
-installed forms. Reinstall after editing sources to update the launcher copy.
+installed forms. After updating the sources, run `./prototype install`
+again and reopen the app. Both the project’s desktop file and the KDE
+menu entry launch the installed copy. Use `./prototype run` to try the
+current source without replacing that copy.
 Bundling locally built native plugins requires `patchelf`.
 
 ### Run a packaged copy
@@ -146,7 +152,7 @@ The next page appears as soon as the slide ends if the controls are ready. Slowe
 pages show a Kirigami loading message with a spinner on styles without a
 visible progress track. Only loads of a second or more use a crossfade.
 
-The [optional Backups module](BUILD.md#optional-backups-module) checks
+The [optional Backups module](BUILD.md#native-backups-and-wallpaper-plugins) checks
 for bup and rsync in parallel. It scans a plan's folders only while
 **Sources** is open. Returning to **All Settings** leaves any pending disk
 or network reads in the background.
@@ -374,22 +380,6 @@ If additional modules would exceed seven icons in
 a section, the last icon groups the remaining pages under **More Settings**.
 A page may use its own Qt Quick styling or icons.
 Window borders and title bars remain under the control of the window manager.
-
-## Oxygen in regular System Settings
-
-The separate [Oxygen patch](systemsettings-oxygen-6.8.2.patch) is for use
-with KDE System Settings 6.8.2. It lets a styled window paint behind the
-Qt Widgets title and keeps the thin separator. Search and Back slide over
-one fixed sidebar header, so the Oxygen glow stays centred on the window
-during navigation. The intro page is transparent. Lists and text fields
-retain their own backgrounds.
-
-The standalone build skips this patch. Run `./preview --normal kcm_spellchecking`
-to check the regular sidebar in the development preview.
-This skips the classic controls and preserves your saved layout. See
-[BUILD.md](BUILD.md#build-only-the-oxygen-fix) to build the unmodified KDE
-navigation with just the Oxygen patch. Restart any open preview after
-rebuilding. The installed System Settings keeps using its packaged code.
 
 ## Upstream history
 
