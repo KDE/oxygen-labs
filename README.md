@@ -75,9 +75,28 @@ work in practice. Parts of the implementation are unfinished. The app can
 change real desktop settings. [Compare the screenshots](experimental/systemsettings-classic-layouts/#explore-the-layouts)
 or [try the prototype in a test session](experimental/systemsettings-classic-layouts/#install-the-optional-app).
 
-[oxygen-flatpak](testing/oxygen-flatpak/) is in **testing/**: flatpak packaging
-manifests for the oxygen kstyle, as an extension to
-[Flatpak KDE Runtime](https://invent.kde.org/packaging/flatpak-kde-runtime).
+### [Oxygen for Flatpak](testing/flatpak/) — Testing
+
+**Testing** is one maturity tier above **Experimental** in Oxygen Labs.
+The core functionality works, and we welcome feedback on compatibility
+across applications and runtime versions.
+
+The project packages the Oxygen widget style as an extension to the
+[KDE Flatpak runtime](https://invent.kde.org/packaging/flatpak-kde-runtime).
+This lets Qt Widgets applications such as KCalc use the same Oxygen style
+as the rest of your Plasma desktop.
+
+The project includes [Qt 5](testing/flatpak/org.kde.KStyle.Oxygen5.json)
+and [Qt 6](testing/flatpak/org.kde.KStyle.Oxygen6.json) manifests. Each
+runtime branch needs its own build. Check your application's runtime with
+`flatpak info --show-runtime APP_ID` before following the
+[build and installation instructions](testing/flatpak/README.md#usage).
+Applications that bundle their own Qt libraries may need separate integration.
+
+**Packaging note** — In local tests, the [build patch](testing/flatpak/flatpak_fixes.patch)
+installed the style plugin outside the extension. Using `DESTINATION styles/`
+relative to the install prefix put the plugin in the package. With that
+change, KCalc loaded Oxygen automatically on KDE runtime 6.11.
 
 ## Building the umbrella project
 
