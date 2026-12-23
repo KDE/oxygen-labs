@@ -75,7 +75,7 @@ work in practice. Parts of the implementation are unfinished. The app can
 change real desktop settings. [Compare the screenshots](experimental/systemsettings-classic-layouts/#explore-the-layouts)
 or [try the prototype in a test session](experimental/systemsettings-classic-layouts/#install-the-optional-app).
 
-### [Oxygen for Flatpak](testing/flatpak/) — Testing
+### [Oxygen for Flatpak](testing/flatpak/) (Testing)
 
 **Testing** is one maturity tier above **Experimental** in Oxygen Labs.
 The core functionality works, and we welcome feedback on compatibility
@@ -93,7 +93,9 @@ runtime branch needs its own build. Check your application's runtime with
 [build and installation instructions](testing/flatpak/README.md#usage).
 Applications that bundle their own Qt libraries may need separate integration.
 
-**Packaging note** — In local tests, the [build patch](testing/flatpak/flatpak_fixes.patch)
+**Packaging note**
+
+In local tests, the [build patch](testing/flatpak/flatpak_fixes.patch)
 installed the style plugin outside the extension. Using `DESTINATION styles/`
 relative to the install prefix put the plugin in the package. With that
 change, KCalc loaded Oxygen automatically on KDE runtime 6.11.
