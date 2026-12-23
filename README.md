@@ -75,6 +75,10 @@ work in practice. Parts of the implementation are unfinished. The app can
 change real desktop settings. [Compare the screenshots](experimental/systemsettings-classic-layouts/#explore-the-layouts)
 or [try the prototype in a test session](experimental/systemsettings-classic-layouts/#install-the-optional-app).
 
+[oxygen-flatpak](testing/oxygen-flatpak/) is in **testing/**: flatpak packaging
+manifests for the oxygen kstyle, as an extension to
+[Flatpak KDE Runtime](https://invent.kde.org/packaging/flatpak-kde-runtime).
+
 ## Building the umbrella project
 
 The default build downloads nothing and installs nothing. Enable the icon
