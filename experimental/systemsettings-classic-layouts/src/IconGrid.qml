@@ -103,26 +103,6 @@ QQC2.Control {
         Keys.onRightPressed: root.moveFocus(tile, 1, 0)
 
         contentItem: Item {
-            Rectangle {
-                visible: !tile.entry.travel && (tile.shortcut || tile.branch)
-                anchors.left: parent.left
-                anchors.leftMargin: tile.shortcut ? 0 : (parent.width + root.iconSize) / 2 + 4
-                anchors.right: parent.right
-                anchors.rightMargin: tile.branch ? 0 : parent.width / 2
-                y: 8
-                height: 1
-                color: tile.palette.text
-                opacity: 0.15
-            }
-            Rectangle {
-                visible: !tile.entry.travel && tile.shortcut
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 8
-                height: glyph.y - y - 3
-                width: 1
-                color: tile.palette.text
-                opacity: 0.15
-            }
             Kirigami.Icon {
                 id: glyph
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -164,8 +144,17 @@ QQC2.Control {
                 anchors.left: caption.horizontalCenter
                 anchors.leftMargin: Math.ceil(caption.contentWidth / 2) - Math.round(width / 8)
                 source: tile.mirrored ? "pan-end-symbolic-rtl" : "pan-end-symbolic"
-                color: caption.color
+                isMask: tile.hovered
+                color: tile.hovered ? (caption.color.hslLightness > 0.5 ? "white" : tile.palette.link) : caption.color
                 opacity: caption.opacity * (tile.hovered || tile.visualFocus ? 1 : 0.7)
+                scale: tile.hovered ? 1.2 : 1
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: tile.hovered ? Kirigami.Units.longDuration : Kirigami.Units.shortDuration
+                        easing.type: tile.hovered ? Easing.OutBack : Easing.OutQuad
+                        easing.overshoot: 3
+                    }
+                }
                 Accessible.ignored: true
             }
             Loader {
