@@ -5,7 +5,7 @@ Name=System Settings (Oxygen Prototype)
 GenericName=System Settings
 Comment=Explore Icon, Classic Tree and Sidebar layouts for KDE System Settings
 Icon=preferences-system
-Exec=oxygen-systemsettings-prototype
+Exec=python3 -c "import os,sys; from pathlib import Path; from urllib.parse import unquote,urlsplit; k=sys.argv[1]; launcher=Path(unquote(urlsplit(k).path) if k.startswith('file:') else k).resolve().with_name('prototype'); os.execl(launcher,str(launcher),'run')" %k
 StartupWMClass=oxygen-systemsettings-prototype
 StartupNotify=true
 SingleMainWindow=true

@@ -54,5 +54,12 @@ if(OXYGEN_LOCAL_FORMS)
     install(FILES "${layouts}" DESTINATION "${app_data}")
 endif()
 
-install(PROGRAMS oxygen-systemsettings-prototype.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+# The checkout launcher uses %k to locate the source tree. Packages and CMake installs
+# start the binary directly, with no dependency on the source directory.
+set(desktop "${PROJECT_NAME}.desktop")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${desktop}")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/${desktop}" entry)
+string(REGEX REPLACE "Exec=[^\n]*" "Exec=${PROJECT_NAME}" entry "${entry}")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${desktop}" CONTENT "@entry@" @ONLY)
+install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/${desktop}" DESTINATION ${KDE_INSTALL_APPDIR})
 install(DIRECTORY LICENSES DESTINATION "${app_data}")

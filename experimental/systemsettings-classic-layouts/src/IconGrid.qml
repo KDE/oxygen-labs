@@ -84,6 +84,7 @@ QQC2.Control {
         enabled: tile.entry.matchRank > 0
         text: tile.entry.display
         Accessible.name: text
+        Accessible.description: tile.entry.isCategory ? i18n("Opens a group of settings") : ""
         // Reserve the switch strip between sections, but avoid trailing scroll space.
         implicitHeight: caption.y + caption.implicitHeight + (lastSection && !toggle ? 0 : toggleLoader.height) + 2
         padding: 0
@@ -144,7 +145,8 @@ QQC2.Control {
                 id: caption
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.iconSize + 7
-                width: parent.width - 6
+                // Reserve equal space on both sides so the text stays under the icon.
+                width: parent.width - (disclosure.visible ? disclosure.width + Kirigami.Units.smallSpacing : 6)
                 text: tile.text
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -152,6 +154,19 @@ QQC2.Control {
                 font.weight: tile.branch ? Font.DemiBold : tile.font.weight
                 font.pointSize: tile.shortcut && tile.font.pointSize > 9 ? tile.font.pointSize - 1 : tile.font.pointSize
                 opacity: tile.shortcut ? Math.max(0, 1 - 3.5 * tile.fade) : 1 - 0.64 * tile.fade
+            }
+            Kirigami.Icon {
+                id: disclosure
+                visible: tile.entry.isCategory
+                width: Kirigami.Units.iconSizes.small
+                height: width
+                anchors.verticalCenter: caption.verticalCenter
+                anchors.left: caption.horizontalCenter
+                anchors.leftMargin: Math.ceil(caption.contentWidth / 2) - Math.round(width / 8)
+                source: tile.mirrored ? "pan-end-symbolic-rtl" : "pan-end-symbolic"
+                color: caption.color
+                opacity: caption.opacity * (tile.hovered || tile.visualFocus ? 1 : 0.7)
+                Accessible.ignored: true
             }
             Loader {
                 id: toggleLoader

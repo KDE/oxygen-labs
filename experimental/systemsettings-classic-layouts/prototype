@@ -37,7 +37,7 @@ def build():
 def assemble(folder):
     build()
     shutil.copy2(BUILD / "bin" / APP, folder / APP)
-    shutil.copy2(ROOT / DESKTOP, folder / DESKTOP)
+    shutil.copy2(BUILD / DESKTOP, folder / DESKTOP)
     shutil.copy2(ROOT / "prototype", folder / "prototype")
     shutil.copytree(ROOT / "LICENSES", folder / "LICENSES")
     shutil.copytree(BUILD / "share" / APP / "categories", folder / "categories")

@@ -82,10 +82,10 @@ the app using `~/.local/lib/oxygen-systemsettings-prototype/prototype uninstall`
 
 The app and development preview share one executable and keep separate
 preferences. Use `./preview --installed` for a comparison with the desktop's
-installed forms. After updating the sources, run `./prototype install`
-again and reopen the app. Both the project’s desktop file and the KDE
-menu entry launch the installed copy. Use `./prototype run` to try the
-current source without replacing that copy.
+installed forms. The desktop file in the source directory runs `./prototype run`
+from that checkout, rebuilding changed files before launch. The KDE menu
+entry uses the installed copy. Run `./prototype install` to refresh it.
+Close any running prototype first so KDE starts the new executable.
 Bundling locally built native plugins requires `patchelf`.
 
 ### Run a packaged copy
@@ -128,7 +128,8 @@ the tree alongside the current page title.
 
 ### Icon View
 
-Each section shows up to seven 48×48 icons. Rows wrap in narrower
+Each section shows up to seven 48×48 icons. A small arrow beside a label
+marks a group. Icons without an arrow open a single settings page. Rows wrap in narrower
 windows. Open a group to see frequently used controls. **Text & Fonts** lets you change general, fixed-width and menu
 fonts. **Default Applications** lets you choose a browser, email client,
 file manager and PDF reader. Available controls depend on installed modules
