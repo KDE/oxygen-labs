@@ -53,8 +53,8 @@ namespace
 class GroupSettings final : public KCModule
 {
 public:
-    GroupSettings(QWidget *parent, const QString &name, ModuleView *view, OpenGroupPage openPage)
-        : KCModule(parent, KPluginMetaData(QJsonObject{{"KPlugin"_L1, QJsonObject{{"Name"_L1, name}, {"Id"_L1, "classic_group"_L1}}}}, u"classic_group"_s))
+    GroupSettings(QWidget *parent, const QString &name, ModuleView *view, OpenGroupPage openPage, const QString &iconName)
+        : KCModule(parent, KPluginMetaData(QJsonObject{{"KPlugin"_L1, QJsonObject{{"Name"_L1, name}, {"Id"_L1, "classic_group"_L1}, {"Icon"_L1, iconName}}}}, u"classic_group"_s))
         , m_view(view)
         , m_openPage(std::move(openPage))
     {
@@ -661,12 +661,12 @@ private:
 }
 
 KCModule *createGroupSettings(ModuleView *parent, const QString &name, const QList<QPersistentModelIndex> &pages,
-                              OpenGroupPage openPage, GroupScope scope)
+                              OpenGroupPage openPage, GroupScope scope, const QString &iconName)
 {
     // KCModule installs a layout on its initial host. Give it a private
     // host during construction, before ModuleView takes the finished form.
     QWidget host;
-    auto *group = new GroupSettings(&host, name, parent, std::move(openPage));
+    auto *group = new GroupSettings(&host, name, parent, std::move(openPage), iconName);
     for (const auto &page : pages) {
         group->add(page, scope);
     }

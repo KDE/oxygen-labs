@@ -12,6 +12,7 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QGraphicsOpacityEffect>
 #include <QLabel>
 #include <QLineEdit>
 #include <QQmlComponent>
@@ -47,7 +48,7 @@ namespace {
 class WidgetForm final : public QObject
 {
 public:
-    WidgetForm(QWidget *page, QObject *metrics, const QString &id)
+    WidgetForm(QWidget *page, QObject *metrics, const QString &id, const QString &iconName)
         : QObject(page)
         , page(page)
         , metrics(metrics)
@@ -282,6 +283,20 @@ public:
                 }
             }
         }
+        // This label stays out of the layout and never changes the scroll range.
+        if (!iconName.isEmpty()) {
+            const auto pixmap = QIcon::fromTheme(iconName).pixmap(QSize(256, 256), 1.0);
+            if (!pixmap.isNull()) {
+                artwork = new QLabel(page);
+                artwork->setAttribute(Qt::WA_TransparentForMouseEvents);
+                artwork->setScaledContents(true);
+                originalArtwork = pixmap;
+                artworkFade = new QGraphicsOpacityEffect(artwork);
+                artwork->setGraphicsEffect(artworkFade);
+                artwork->lower();
+                artwork->hide();
+            }
+        }
         settle.setSingleShot(true);
         connect(&settle, &QTimer::timeout, this, &WidgetForm::alignRows);
         page->installEventFilter(this);
@@ -296,6 +311,8 @@ public:
                 settle.start(0);
             return false;
         }
+        if (artwork && event->type() == QEvent::LayoutRequest && !settle.isActive())
+            positionArtwork();
         if (event->type() == QEvent::Resize || event->type() == QEvent::Show)
             refresh();
         return false;
@@ -742,8 +759,42 @@ private:
             form->setHorizontalSpacing(labelled ? gap : 0);
             form->setVerticalSpacing(spacing);
         }
+        if (artwork)
+            positionArtwork();
     }
 
+    void positionArtwork()
+    {
+        const int side = std::min({256, page->width(), page->height()});
+        artwork->setVisible(side >= 96);
+        if (side < 96)
+            return;
+        page->layout()->activate();
+        const QRect corner(page->isRightToLeft() ? 0 : page->width() - side, page->height() - side, side, side);
+        artwork->setGeometry(corner);
+        bool soften = false;
+        for (auto *child : page->findChildren<QWidget *>()) {
+            if (child == artwork || !child->isVisibleTo(page) || (child->layout() && !child->autoFillBackground()))
+                continue;
+            if (corner.intersects(QRect(child->mapTo(page, QPoint()), child->size()))) {
+                soften = true;
+                break;
+            }
+        }
+        // Filter once per icon. The label scales the result back to the same
+        // footprint without affecting the sharpness of the controls above it.
+        if (soften && softArtwork.isNull())
+            softArtwork = originalArtwork.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const auto &pixmap = soften ? softArtwork : originalArtwork;
+        if (artwork->pixmap().cacheKey() != pixmap.cacheKey())
+            artwork->setPixmap(pixmap);
+        artworkFade->setOpacity(soften ? 0.10 : 0.20);
+    }
+
+    QLabel *artwork = nullptr;
+    QGraphicsOpacityEffect *artworkFade = nullptr;
+    QPixmap originalArtwork;
+    QPixmap softArtwork;
     QStackedWidget *testPictures = nullptr;
     QList<QPixmap> originals;
     QList<QWidget *> channels;
@@ -773,7 +824,7 @@ private:
 };
 }
 
-void attachWidgetForm(QWidget *page, QQmlEngine *engine, const QString &id)
+void attachWidgetForm(QWidget *page, QQmlEngine *engine, const QString &id, const QString &iconName)
 {
     QFile modules(u":/oxygen/forms/widgets.txt"_s);
     if (!page->layout() || !modules.open(QIODevice::ReadOnly) || !modules.readAll().split('\n').contains(id.toUtf8()))
@@ -781,7 +832,7 @@ void attachWidgetForm(QWidget *page, QQmlEngine *engine, const QString &id)
     QQmlComponent component(engine, QUrl(u"qrc:/oxygen/forms/FormMetrics.qml"_s));
     const auto attach = [&](QWidget *target) {
         if (auto *metrics = component.create())
-            new WidgetForm(target, metrics, id);
+            new WidgetForm(target, metrics, id, iconName);
         else
             qWarning() << component.errors();
     };

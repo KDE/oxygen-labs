@@ -134,6 +134,7 @@ Kirigami.ScrollablePage {
         SidebarHeading {
             width: parent?.width ?? 0
             text: subCategoryColumn.title
+            icon.name: subCategoryColumn.navigation?.sidebarIconName ?? ""
             highlighted: subCategoryColumn.navigation?.sidebarPageRow === -1
             onClicked: subCategoryColumn.navigation.openSidebarItem(subCategoryColumn.navigation.sidebarRow)
         }

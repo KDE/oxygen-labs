@@ -6,6 +6,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "qrc:/oxygen/forms" as Oxygen
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Controls as QQC2
@@ -226,6 +227,14 @@ KCMUtils.AbstractKCM {
 
             QQC2.ScrollView {
                 id: scrollView
+                readonly property Oxygen.FormArtwork artwork: Oxygen.FormArtwork {
+                    parent: scrollView
+                    anchors.fill: parent
+                    metrics: Oxygen.FormMetrics { pageWidth: scrollView.width }
+                    opacity: root.overview ? 1 : 0
+                    freeHeight: scrollView.availableHeight - scrollView.contentHeight
+                    useSideMargin: false
+                }
                 anchors.fill: parent
                 contentWidth: availableWidth
                 contentHeight: pageLoader.implicitHeight > 0 ? undefined : availableHeight

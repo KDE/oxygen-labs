@@ -496,6 +496,12 @@ KCM.AbstractKCM {
 
         QQC2.ScrollView {
             id: panelScrollView
+            readonly property Oxygen.FormArtwork artwork: Oxygen.FormArtwork {
+                parent: panelScrollView
+                anchors.fill: parent
+                metrics: root.formMetrics
+                freeHeight: panelScrollView.availableHeight - panelScrollView.contentHeight
+            }
             Layout.fillWidth: true
             Layout.fillHeight: true
 

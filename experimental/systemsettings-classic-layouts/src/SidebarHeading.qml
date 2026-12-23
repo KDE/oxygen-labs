@@ -26,6 +26,7 @@ QQC2.ItemDelegate {
     contentItem: OxygenCategoryTitle {
         id: caption
         text: groupTitle.text
+        iconName: groupTitle.icon.name
         selected: groupTitle.highlighted
         hovered: groupTitle.hovered
         pressed: groupTitle.down

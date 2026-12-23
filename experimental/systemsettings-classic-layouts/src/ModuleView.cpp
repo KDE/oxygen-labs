@@ -361,7 +361,7 @@ void ModuleView::addModule(MenuItem *item, const QStringList &args)
         kcm->load();
         // The adapter only attaches to modules listed in the local snapshot.
         if (!quick) {
-            attachWidgetForm(kcm->widget(), d->engine.get(), data.pluginId());
+            attachWidgetForm(kcm->widget(), d->engine.get(), data.pluginId(), data.iconName());
         }
         connect(kcm, &KCModule::needsSaveChanged, this, &ModuleView::stateChanged);
         connect(kcm, &KCModule::buttonsChanged, this, &ModuleView::updateButtons);
@@ -719,7 +719,7 @@ void ModuleView::showGroup(KCModule *module)
     scroll->viewport()->setAutoFillBackground(false);
     scroll->setWidget(module->widget());
     module->widget()->setAutoFillBackground(false);
-    attachWidgetForm(module->widget(), d->engine.get(), module->metaData().pluginId());
+    attachWidgetForm(module->widget(), d->engine.get(), module->metaData().pluginId(), module->metaData().iconName());
     auto *page = new KPageWidgetItem(scroll, i18n("%1 Overview", module->metaData().name()));
     page->setHeaderVisible(false);
     d->mPages.insert(page, module);

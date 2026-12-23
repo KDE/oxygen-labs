@@ -23,6 +23,10 @@ In wide windows, the centred content area spans up to 42 grid units. Labels and 
 
 KDE Wallet has two versions of the same form. The [Kirigami layout](src/kwalletmanager/src/kcm/ui/main.qml) uses the QML from the installed KWalletManager 26.12.0 module (`kcm_kwallet`). The plugin supplies the New Wallet dialog. The 26.08 snapshot still uses the Qt Widgets adapter for `kcm_kwallet5`.
 
+### Page artwork
+
+Template pages use the active theme’s 256 × 256 module or group icon in the bottom trailing corner. [FormArtwork.qml](templates/FormArtwork.qml) and the native form adapter keep it at 20% opacity in open space. Where controls share the corner, they soften the icon and reduce its opacity to 10%. Qt Quick software rendering uses the opacity change alone. The icon only shrinks if the page itself is smaller than 256 logical pixels and disappears below 96. It stays outside the layout and does not change scrolling or focus.
+
 ### Section headings
 
 In QML forms, `formMetrics.sectionLine` supplies the separator after a title. The active Qt Quick Controls style supplies the menu separator. To override it on one page, set `formMetrics.sectionLine: Kirigami.Separator { weight: Kirigami.Separator.Weight.Light }` on the settings form. The heading sets the width and centres the separator’s implicit height on the last text baseline.

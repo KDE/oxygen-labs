@@ -8,6 +8,7 @@
 #include "ModuleView.h"
 #include "SidebarMode.h"
 
+#include <KAbstractConfigModule>
 #include <KBusyIndicatorWidget>
 #include <KCategorizedView>
 #include <KCategoryDrawer>
@@ -147,6 +148,11 @@ public:
         return m_groupTitle;
     }
 
+    QString groupIconName() const
+    {
+        return m_groupIcon;
+    }
+
     QModelIndex groupPage() const
     {
         return m_groupPage;
@@ -174,6 +180,7 @@ public:
         setGroup({});
         const auto &entries = m_sidebar.entries();
         m_sectionOverview = entries.at(row).section;
+        m_groupIcon = m_sectionOverview == Hardware ? u"computer"_s : u"preferences-system"_s;
         QList<QPersistentModelIndex> pages;
         for (const auto &entry : entries) {
             if (entry.section == m_sectionOverview && !entry.heading) {
@@ -639,6 +646,7 @@ private:
     bool m_sidebarGroup = false;
     Section m_sectionOverview = Common; // Common Settings uses the real home KCM.
     QString m_groupTitle;
+    QString m_groupIcon;
 
     static Section sectionFor(MenuItem *item)
     {
@@ -838,6 +846,7 @@ private:
     void showChildren(QList<Entry> &rows)
     {
         m_groupTitle.clear();
+        m_groupIcon.clear();
         if (!m_groupPage.isValid()) {
             return;
         }
@@ -847,6 +856,7 @@ private:
                 continue;
             }
             m_groupTitle = group.title;
+            m_groupIcon = rowData(group, MenuModel::IconNameRole).toString();
             QList<Entry> children;
             for (const auto &page : group.pages) {
                 auto &child = children.emplaceBack(group.section, page, nullptr);
@@ -977,7 +987,7 @@ public:
         paintTitle(index.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString(), option, p);
     }
 
-    static void paintTitle(const QString &title, const QStyleOption &option, QPainter *p)
+    static void paintTitle(const QString &title, const QStyleOption &option, QPainter *p, const QIcon &icon = {})
     {
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
@@ -1028,16 +1038,23 @@ public:
         auto ink = option.palette.text().color();
         ink.setAlphaF(0.72);
         p->setPen(ink);
-        const auto label = bounds.adjusted(8, 0, -8, 0);
+        auto label = bounds.adjusted(8, 0, -8, 0);
+        if (!icon.isNull()) {
+            const int size = qMin(22, bounds.height() - 4);
+            const QRect slot(bounds.left() + 6, bounds.top() + (bounds.height() - size) / 2, size, size);
+            icon.paint(p, QStyle::visualRect(option.direction, bounds, slot));
+            label.setLeft(slot.right() + 6);
+        }
+        label = QStyle::visualRect(option.direction, bounds, label);
         p->drawText(label, Qt::AlignLeading | Qt::AlignVCenter, p->fontMetrics().elidedText(title, Qt::ElideRight, label.width()));
         p->restore();
     }
 
-    static void paintGroup(const QString &title, const QStyleOption &option, QPainter *p, bool selected, bool hovered, bool pressed)
+    static void paintGroup(const QString &title, const QIcon &icon, const QStyleOption &option, QPainter *p, bool selected, bool hovered, bool pressed)
     {
         auto inset = option;
         inset.rect.adjust(margin, margin, -margin, 0);
-        paintTitle(title, inset, p);
+        paintTitle(title, inset, p, icon);
         if (selected || hovered || pressed) {
             auto tint = option.palette.highlight().color();
             tint.setAlphaF(pressed ? 0.32 : selected ? 0.21 : 0.10);
@@ -1669,7 +1686,7 @@ protected:
         QPainter painter(this);
         // KAcceleratorManager can add mnemonic markers to the button text.
         const auto title = first.data(KCategorizedSortFilterProxyModel::CategoryDisplayRole).toString();
-        OxygenDrawer::paintGroup(title, option, &painter, isChecked(), underMouse(), isDown());
+        OxygenDrawer::paintGroup(title, icon(), option, &painter, isChecked(), underMouse(), isDown());
         if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange)) {
             QStyleOptionFocusRect focus;
             focus.initFrom(this);
@@ -1709,11 +1726,12 @@ public:
         hide();
     }
 
-    void showGroup(bool active, const QString &name)
+    void showGroup(bool active, const QString &name, const QString &iconName)
     {
         list->setAccessibleName(name);
         list->rootObject()->setProperty("pages", QVariant::fromValue(active ? m_grid->model() : nullptr));
         title->setText(name);
+        title->setIcon(QIcon::fromTheme(iconName));
         title->setAccessibleName(name);
         title->setToolTip(i18n("Show common settings for %1", name));
         setVisible(active);
@@ -2368,7 +2386,7 @@ void ClassicNavigation::showGroup(const QModelIndex &group, const QModelIndex &h
         }
     };
     m_hasPage = true;
-    modules->showGroup(createGroupSettings(modules, title, pages, openChild));
+    modules->showGroup(createGroupSettings(modules, title, pages, openChild, GroupScope::Group, m_sections->groupIconName()));
     updateWidgets();
     if (isIconView()) {
         m_pageTransition->start();
@@ -2409,9 +2427,20 @@ int ClassicNavigation::sidebarPageRow() const
     return m_modulePages ? m_modulePageRow : -1;
 }
 
+QString ClassicNavigation::moduleIconName(QObject *module) const
+{
+    const auto *kcm = qobject_cast<KAbstractConfigModule *>(module);
+    return kcm ? kcm->metaData().iconName() : QString();
+}
+
 QString ClassicNavigation::sidebarTitle() const
 {
     return m_modulePages && !inGroup() ? m_page.data().toString() : m_sections->groupTitle();
+}
+
+QString ClassicNavigation::sidebarIconName() const
+{
+    return m_modulePages && !inGroup() ? m_page.data(MenuModel::IconNameRole).toString() : m_sections->groupIconName();
 }
 
 void ClassicNavigation::openSidebarSection(const QModelIndex &item)
@@ -2444,7 +2473,7 @@ void ClassicNavigation::openSidebarSection(const QModelIndex &item)
             }
         }
     };
-    modules->showGroup(createGroupSettings(modules, title, sources, openPage, GroupScope::Section));
+    modules->showGroup(createGroupSettings(modules, title, sources, openPage, GroupScope::Section, m_sections->groupIconName()));
     updateWidgets();
 }
 
@@ -2705,7 +2734,7 @@ void ClassicNavigation::updateWidgets()
     m_sidebar->setVisible(m_layout == Sidebar);
     m_iconHeader->setVisible(isIconView());
     m_slide->showBody(!inOverview() || m_sections->rowCount() == 0);
-    m_groupSidebar->showGroup(isIconView() && inGroup(), m_sections->groupTitle());
+    m_groupSidebar->showGroup(isIconView() && inGroup(), m_sections->groupTitle(), m_sections->groupIconName());
     m_grid->setVisible(inOverview() && m_sections->rowCount() > 0);
     m_empty->setVisible(inOverview() && m_sections->rowCount() == 0);
     m_tree->setVisible(m_layout == Tree);
@@ -2759,5 +2788,5 @@ void OxygenCategoryTitle::paint(QPainter *painter)
     option.direction = QGuiApplication::layoutDirection();
     painter->setFont(QGuiApplication::font());
     option.fontMetrics = painter->fontMetrics();
-    OxygenDrawer::paintGroup(m_text, option, painter, m_selected, m_hovered, m_pressed);
+    OxygenDrawer::paintGroup(m_text, QIcon::fromTheme(m_iconName), option, painter, m_selected, m_hovered, m_pressed);
 }

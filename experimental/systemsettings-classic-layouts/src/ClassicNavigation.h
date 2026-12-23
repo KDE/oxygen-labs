@@ -32,6 +32,7 @@ class OxygenCategoryTitle : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QString text MEMBER m_text NOTIFY appearanceChanged)
+    Q_PROPERTY(QString iconName MEMBER m_iconName NOTIFY appearanceChanged)
     Q_PROPERTY(bool selected MEMBER m_selected NOTIFY appearanceChanged)
     Q_PROPERTY(bool hovered MEMBER m_hovered NOTIFY appearanceChanged)
     Q_PROPERTY(bool pressed MEMBER m_pressed NOTIFY appearanceChanged)
@@ -44,6 +45,7 @@ Q_SIGNALS:
 
 private:
     QString m_text;
+    QString m_iconName;
     bool m_selected = false;
     bool m_hovered = false;
     bool m_pressed = false;
@@ -58,6 +60,7 @@ class ClassicNavigation : public QObject
     Q_PROPERTY(int sidebarRow READ sidebarRow NOTIFY sidebarSelectionChanged)
     Q_PROPERTY(int sidebarPageRow READ sidebarPageRow NOTIFY sidebarSelectionChanged)
     Q_PROPERTY(QString sidebarTitle READ sidebarTitle NOTIFY sidebarSelectionChanged)
+    Q_PROPERTY(QString sidebarIconName READ sidebarIconName NOTIFY sidebarSelectionChanged)
 public:
     ClassicNavigation(SidebarMode *controller,
                       QVBoxLayout *window,
@@ -72,11 +75,13 @@ public:
     bool inOverview() const;
     bool isIconView() const { return m_layout == Icons; }
     Q_INVOKABLE bool overview();
+    Q_INVOKABLE QString moduleIconName(QObject *module) const;
     QAbstractItemModel *sidebarModel() const;
     QAbstractItemModel *sidebarPages() const;
     int sidebarRow() const;
     int sidebarPageRow() const;
     QString sidebarTitle() const;
+    QString sidebarIconName() const;
     Q_INVOKABLE void registerModulePages(QAbstractItemModel *pages);
     Q_INVOKABLE void openSidebarItem(int row);
     Q_INVOKABLE void openGroupPage(int row);
