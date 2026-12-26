@@ -11,8 +11,9 @@ Item {
     // The outline extends one pixel beyond the window bounds.
     property real frameRadius: windowRect.style.cornerRadius + 1
     readonly property real insetRadius: Math.max(0, frameRadius - 1)
-    property alias textureSource: texture.source
-    property alias textureOpacity: texture.opacity
+    property Component textureMaterial
+    property url textureSource: "./images/texture.png"
+    property real textureOpacity: windowRect.style.textureOpacity
     property alias textureScale: texture.scale
     property color glowBaseColor: "#41332c"
     property color outlineBaseColor: "#9f7865"
@@ -159,13 +160,18 @@ Item {
         layer.smooth: true
         layer.textureSize: Qt.size(width * windowRect.style.globalScale, height * windowRect.style.globalScale)
     }
-    Item {
+    Rectangle {
         id: topGlow
+        color: materialLoader.active ? windowRect.windowBgColor : "transparent"
 
         anchors.fill: windowspace
         layer.enabled: true
+        // Keep the translucent material's color and alpha precise until compositing.
+        layer.format: materialLoader.active ? ShaderEffectSource.RGBA16F : ShaderEffectSource.RGBA8
         layer.smooth: true
-        layer.textureSize: Qt.size(width * windowRect.style.globalScale, height * windowRect.style.globalScale)
+        // Procedural glints need one texel per physical display pixel.
+        readonly property real renderScale: windowRect.style.globalScale * (materialLoader.active ? Screen.devicePixelRatio : 1)
+        layer.textureSize: Qt.size(Math.round(width * renderScale), Math.round(height * renderScale))
         visible: false
         Rectangle {
             id: topGlowRect
@@ -201,20 +207,27 @@ Item {
         Image {
             id: texture
 
-            source: "./images/texture.png"
+            source: materialLoader.active ? "" : windowRect.textureSource
             x: 0
             y: 0
             width: windowRect.backgroundItem.width * 4
             height: windowRect.backgroundItem.height * 4
-            visible: true
             fillMode: Image.Tile
-            opacity: windowRect.style.textureOpacity
+            opacity: windowRect.textureOpacity
             scale: 0.25
             transformOrigin: Item.TopLeft
+        }
+        Loader {
+            id: materialLoader
+            opacity: windowRect.textureOpacity
+            anchors.fill: parent
+            active: windowRect.textureMaterial !== null
+            sourceComponent: windowRect.textureMaterial
         }
     }
     Holle {
         id: holle
+        panel: windowRect
         visible: width > 0 && height > 0 && holle.intersectsFrame
         cornerRadius: windowRect.holleCornerRadius
         windowCornerRadius: windowRect.frameRadius

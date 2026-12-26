@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 
@@ -39,6 +41,7 @@ Window {
             id: background
 
             source: "./images/image1.png"
+            z: -2
         }
 
         Item {
@@ -139,13 +142,14 @@ Window {
             sceneContent: sceneLayer
             backgroundItem: background
             blurOpacity: blurOpacitySlider.value
-
-
+            textureMaterial: MotherOfPearl { panel: secondLightWindow }
         }
     } // end windowRectScaled
 
 
     Column {
+        parent: sceneLayer
+        z: -1
         x: 30
         y: 30
 

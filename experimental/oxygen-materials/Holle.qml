@@ -4,6 +4,7 @@ import QtQuick.Shapes
 
 Item {
     id: holle
+    required property var panel
     required property real cornerRadius
     required property real windowCornerRadius
     required property real topGap
@@ -25,8 +26,8 @@ Item {
         bottomLeftRadius: holle.windowCornerRadius
         topGap: holle.topGap
         rightGap: holle.rightGap
-        fillColor: Qt.rgba(windowRect.windowBgColor.r, windowRect.windowBgColor.g, windowRect.windowBgColor.b, 1 - windowRect.blurOpacity)
-        strokeColor: Qt.darker(windowRect.outlineBaseColor, 1.4)
+        fillColor: Qt.rgba(holle.panel.windowBgColor.r, holle.panel.windowBgColor.g, holle.panel.windowBgColor.b, 1 - holle.panel.blurOpacity)
+        strokeColor: Qt.darker(holle.panel.outlineBaseColor, 1.4)
     }
     Item{
         z:3243
@@ -44,7 +45,7 @@ Item {
             rightGap: holle.rightGap
             fillColor: "transparent"
             strokeWidth: 13
-            strokeColor:  windowRect.holleShadowColor
+            strokeColor: holle.panel.holleShadowColor
         }
     }
     
@@ -124,25 +125,18 @@ Item {
         }
     }
     
-    ShaderEffectSource {
+    WindowBackdrop {
         id: mirrorSource
-        opacity: 0
         anchors.fill: parent
         anchors.margins: -60
-        sourceItem: windowRect.sceneContent
-        live: true
-        sourceRect: {
-            windowRect.x
-            windowRect.y
-            holle.x
-            holle.y
-            holle.width
-            holle.height
-            var pos = mirrorSource.mapToItem(windowRect.sceneContent, 0, 0)
-            return Qt.rect(pos.x+mirrorSource.width/6, pos.y+mirrorSource.height/6, mirrorSource.width-mirrorSource.width/3, mirrorSource.height-mirrorSource.height/3)
-        }
+        panel: holle.panel
+        desktop: holle.panel.sceneContent
+        sceneScale: holle.panel.style.globalScale
+        // Sample the central two thirds of the padded cutout in window-stack coordinates.
+        sampleArea: Qt.rect(holle.panel.x + holle.x + x + width / 6,
+                            holle.panel.y + holle.y + y + height / 6,
+                            width * 2 / 3, height * 2 / 3)
     }
-    
     MultiEffect {
         z: 3
         visible: false
@@ -153,7 +147,7 @@ Item {
         blurMultiplier: 2
         anchors.fill: mirrorSource
         source: mirrorSource
-        brightness: windowRect.blurBrightness
+        brightness: holle.panel.blurBrightness
     }
     
     ShaderEffectSource {
@@ -168,6 +162,6 @@ Item {
         anchors.fill: mirrorSource
         source: maskingblurCapture
         maskSource: hollemask
-        opacity: windowRect.blurOpacity
+        opacity: holle.panel.blurOpacity
     }
 }

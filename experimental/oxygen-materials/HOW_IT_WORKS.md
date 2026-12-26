@@ -51,15 +51,16 @@ offsets so you can [compare left and right presses](README.md#screenshots).
 
 ## From the wallpaper to a blurred cutout
 
-The capture boundary is important. The `sceneContent` item contains the
-wallpaper and a resizable nine-slice [reference window](images/darkWindow.png).
-The live panels are siblings of that branch. When two live panels overlap,
-the cutout still samples the wallpaper and the reference window. It does
-not capture the other live panel or itself.
+The `sceneContent` item contains the wallpaper, sliders and a resizable
+nine-slice [reference window](images/darkWindow.png).
+[WindowBackdrop.qml](WindowBackdrop.qml) starts with that scene and adds
+the live panels underneath the cutout in stacking order. Panels with the
+same `z` follow their order in the parent. Each cutout samples only lower
+panels, so even overlapping cutouts cannot feed back into themselves.
 
 [WindowRect.qml](WindowRect.qml) draws each panel using two shadow
 sources, a gradient outline, a rounded surface and a masked highlight.
-The dark panel uses [texture.png](images/texture.png) and the light one
+The dark panel uses [texture.png](images/texture.png) and the lower light panel
 uses [texture2.png](images/texture2.png). The image tiles are drawn at
 quarter scale. The surface mask keeps the highlight and texture inside
 the rounded edge.
@@ -67,9 +68,9 @@ the rounded edge.
 [Holle.qml](Holle.qml) creates the apparent opening in the lower-left
 corner. The name follows the spelling used in the code.
 
-1. `mirrorSource` maps its origin into `sceneContent`. It extends 60
-   units past the cutout on all sides and samples the central two thirds
-   of this padded rectangle. Stretching that sample gives a magnified view.
+1. `mirrorSource` extends 60 units past the cutout on all sides. It
+   samples the central two thirds of this padded rectangle in the desktop
+   and each overlapping panel. Stretching the sample gives a magnified view.
 2. A `MultiEffect` blurs the capture and adjusts brightness. The light
    and dark panels use different brightness values.
 3. [RoundedRectShape.qml](RoundedRectShape.qml) draws the boundary with
@@ -83,6 +84,18 @@ The [fragment shader](opacitymask.frag) computes
 zero blue and passes the source through. Full blue suppresses it.
 Transparent parts of the mask suppress it too. The final output is
 multiplied by Qt's item opacity.
+
+## Mother-of-pearl reflections
+
+The upper light panel uses [MotherOfPearl.qml](MotherOfPearl.qml) in
+the texture layer. Its [fragment shader](motherofpearl.frag) keeps the
+shell pattern fixed to the panel. Moving the panel changes the direction
+of the reflections. Faster movement also reveals more fine grain.
+
+The pointer acts as a diffuse light. Individual glints change colour over
+nine seconds and catch the light halfway through the change. Each glint
+has its own peak brightness. The shader uses physical pixels for the glints
+and dithering, independently of the scale of the shell pattern.
 
 ## Movement, resizing and animation
 
@@ -103,17 +116,14 @@ one dimension.
 ## Project and shader files
 
 [oxygen-materials.qmlproject](oxygen-materials.qmlproject) selects the entry point for Qt Creator.
-Running from disk resolves the QML components, images and shader relative
-to the source files. [oxygen-materials.qrc](oxygen-materials.qrc) lists the QML and artwork but
-omits the shader package. A resource-only build needs to include
-`opacitymask.frag.qsb` alongside `OpacityMaskBlue.qml`.
+The repository includes both compiled shaders. The scene loads them
+alongside the QML files from disk or from the
+[Qt resource collection](oxygen-materials.qrc).
 
-After changing the shader, rebuild it with the Qt 6 Shader Tools utility
-from this directory.
+After editing a shader, run its rebuild command from this directory
+using Qt 6 Shader Tools.
 
 ```sh
 qsb --qt6 -o opacitymask.frag.qsb opacitymask.frag
+qsb --qt6 -o motherofpearl.frag.qsb motherofpearl.frag
 ```
-
-The [included shader package](opacitymask.frag.qsb) lets you run the
-scene without doing this step.

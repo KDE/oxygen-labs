@@ -6,17 +6,17 @@ pointer to the other end and the response reverses. Release it and watch
 the outline, label and shadow settle at different speeds.
 
 This is a Qt Quick playground for exploring that response and the way
-light, texture and depth work together in an Oxygen interface. The dark
-and light panels are movable items inside one frameless window. A third
-panel uses a reference image so you can compare the live rendering with
+light, texture and depth work together in an Oxygen interface. Three live
+panels share one frameless window. A fourth panel uses a reference
+image so you can compare the live rendering with
 the artwork. Running the scene leaves your desktop style unchanged.
 
 [![Dark and light Oxygen panels beside the five style sliders, with a reference window behind the light panel](screenshots/overview.png)](screenshots/overview.png)
 
 ## Authorship
 
-**Nuno Pinheiro designed the experiment and wrote its entire codebase,**
-including the QML components and fragment shader.
+**Nuno Pinheiro** designed and developed Oxygen Materials. He wrote the
+[mother-of-pearl fragment shader](motherofpearl.frag) with some help from AI.
 
 ## Run the scene
 
@@ -69,6 +69,11 @@ the opening.
 4. **Drag a panel across the reference artwork.** Look through the cutout
    while changing Blur Opacity. Try resizing the cutout using its top or
    right edge after trying the animation.
+5. **Move the upper light panel.** Drag it faster to reveal more grain.
+   Hold the pointer over the pearl surface to bring out purple and lime
+   glints. Move the pointer away to see the quieter shimmer.
+6. **Overlap two live panels.** Press the exposed part of the lower panel
+   to bring it forward. Its cutout now shows the panel behind it.
 
 | Control | What changes |
 | --- | --- |
@@ -94,4 +99,4 @@ the [Oxygen-Labs licensing terms](../../README.md#licensing).
 
 ## Documentation credit
 
-For Oxygen Materials, **only** the Markdown documentation was generated with AI.
+The Oxygen Materials Markdown documentation was generated with AI.

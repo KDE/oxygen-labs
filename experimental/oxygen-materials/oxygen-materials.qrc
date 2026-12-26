@@ -5,14 +5,18 @@
         <file>Holle.qml</file>
         <file>HolleJoin.qml</file>
         <file>MaterialWindow.qml</file>
+        <file>MotherOfPearl.qml</file>
         <file>OpacityMaskBlue.qml</file>
         <file>RoundedRectShape.qml</file>
         <file>SampleButtons.qml</file>
+        <file>WindowBackdrop.qml</file>
         <file>WindowRect.qml</file>
         <file>images/darkWindow.png</file>
         <file>images/image1.png</file>
         <file>images/texture.png</file>
         <file>images/texture2.png</file>
+        <file>motherofpearl.frag.qsb</file>
+        <file>opacitymask.frag.qsb</file>
         <file>oxygen-materials.qml</file>
         <file>oxygen-materials.qmlproject</file>
         <file>qq2Styling/ButtonShape.qml</file>
