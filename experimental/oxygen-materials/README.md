@@ -11,7 +11,7 @@ panels share one frameless window. A fourth panel uses a reference
 image so you can compare the live rendering with
 the artwork. Running the scene leaves your desktop style unchanged.
 
-[![Dark and light Oxygen panels beside the five style sliders, with a reference window behind the light panel](screenshots/overview.png)](screenshots/overview.png)
+[![The pearl panel and its translucent task list beside the dark and light panels, with the reference artwork behind them](screenshots/overview.png)](screenshots/overview.png)
 
 ## The pearl panel and task list
 
@@ -26,9 +26,20 @@ first task to the last. It goes a little past the target, then settles
 back. Click again mid-slide and the button changes course from wherever
 it is. Press near either end of the selected row to see it bend.
 
+| Hover over “Walk the dog” | Press the left edge of “Finish project report” |
+| --- | --- |
+| [![A faint highlight follows the indented label while the second task stays selected](screenshots/task-hover.png)](screenshots/task-hover.png) | [![The left end of the selected button dips inward and glows purple](screenshots/task-press.png)](screenshots/task-press.png) |
+
 The [pearl surface](MotherOfPearl.qml) also reacts to movement. Dragging
 the panel brings out more purple and lime glints while the fine grain
 stays steady. The glints keep their slow rhythm even during a fast drag.
+
+These close-ups show the same patch of pearl with **Texture Opacity** at
+14%. Open them at full size to see the individual glints.
+
+| Pointer outside the panel | Pointer over the pearl | Dragging the panel |
+| --- | --- | --- |
+| [![Soft bands of colour with a few scattered glints](screenshots/pearl-rest.png)](screenshots/pearl-rest.png) | [![The pointer brings out pale green and pink reflections](screenshots/pearl-light.png)](screenshots/pearl-light.png) | [![More purple and lime specks catch the light as the panel moves](screenshots/pearl-drag.png)](screenshots/pearl-drag.png) |
 
 I’m not quite sold on the mother-of-pearl finish yet, and I’m still
 playing with how the list rows look together.
