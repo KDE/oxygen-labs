@@ -8,6 +8,9 @@ Item {
     required property var style
     required property Item sceneContent
     required property Item backgroundItem
+    // The outline extends one pixel beyond the window bounds.
+    property real frameRadius: windowRect.style.cornerRadius + 1
+    readonly property real insetRadius: Math.max(0, frameRadius - 1)
     property alias textureSource: texture.source
     property alias textureOpacity: texture.opacity
     property alias textureScale: texture.scale
@@ -17,9 +20,11 @@ Item {
     property color shadowColor: windowRect.style.backgroundColor
     property real blurBrightness: -0.4
     property real blurOpacity: 1.0
+    property real holleCornerRadius: windowRect.style.cornerRadius
     property color holleShadowColor: "black"
     property real holleWidth: 300
     property real holleHeight: 300
+    readonly property bool resizingHolle: resizeArea.resizing
     property bool mouseGlowEnabled: true
     property real mouseGlowRadius: 220
     property color mouseGlowColor: "#8a4dff"
@@ -88,7 +93,7 @@ Item {
         anchors.margins: -3
         anchors.topMargin: -1
         anchors.bottomMargin: -4
-        radius: windowRect.style.cornerRadius - anchors.margins
+        radius: windowRect.insetRadius - anchors.margins
         color: windowRect.shadowColor
         visible: false
         layer.enabled: true
@@ -99,7 +104,7 @@ Item {
         anchors.margins: -6
         anchors.topMargin: 0
         anchors.bottomMargin: -12
-        radius: windowRect.style.cornerRadius - anchors.margins
+        radius: windowRect.insetRadius - anchors.margins
         color: windowRect.shadowColor
         visible: false
         layer.enabled: true
@@ -136,7 +141,7 @@ Item {
             GradientStop { position: 0.95; color: Qt.darker(windowRect.outlineBaseColor, 1.45) }
             GradientStop { position: 1.0; color: Qt.darker(windowRect.outlineBaseColor, 2.15) }
         }
-        radius: windowRect.style.cornerRadius - anchors.margins
+        radius: windowRect.frameRadius
         anchors.fill: parent
         anchors.margins: -1
         layer.enabled: true
@@ -148,7 +153,7 @@ Item {
         id: windowspace
 
         anchors.fill: parent
-        radius: windowRect.style.cornerRadius + 1
+        radius: windowRect.frameRadius
         color: windowRect.windowBgColor
         layer.enabled: true
         layer.smooth: true
@@ -210,12 +215,16 @@ Item {
     }
     Holle {
         id: holle
+        visible: width > 0 && height > 0 && holle.intersectsFrame
+        cornerRadius: windowRect.holleCornerRadius
+        windowCornerRadius: windowRect.frameRadius
+        topGap: Math.max(0, windowRect.height - height)
+        rightGap: Math.max(0, windowRect.width - width)
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         x: 0
-        width: Math.max(0,Math.min(windowRect.holleWidth, parent.width))
-        height: Math.max(0,Math.min(windowRect.holleHeight, parent.height-windowRect.style.cornerRadius * 2))
-        y: windowRect.style.cornerRadius * 2 - 2
+        width: resizeArea.width
+        height: resizeArea.height
     }
     MultiEffect {
         id: glowEffect
@@ -231,17 +240,21 @@ Item {
         anchors.fill: target
     }
     DragResizable {
-        target: holle
-        width: holle.width
-        height: holle.height
-        anchors.fill: target
+        id: resizeArea
+        target: resizeArea
+        resizeRight: function(w) { windowRect.holleWidth = w }
+        resizeTop: function(h, top) { windowRect.holleHeight = h }
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: Math.max(0, Math.min(windowRect.holleWidth, maxWidth))
+        height: Math.max(0, Math.min(windowRect.holleHeight, maxHeight))
         dragEnabled: false
         leftEdge: false
         bottomEdge: false
         minWidth: 0
         minHeight: 0
-        maxWidth: windowRect.width - windowRect.style.cornerRadius * 2
-        maxHeight: windowRect.height - windowRect.style.cornerRadius * 2
+        maxWidth: windowRect.width
+        maxHeight: windowRect.height
 
     }
 }

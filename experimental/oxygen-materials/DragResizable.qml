@@ -4,6 +4,12 @@ Item {
     id: root
 
     property Item target: parent
+    readonly property bool resizing: rightHandle.pressed || topHandle.pressed
+    property var resizeRight: function(w) { root.target.width = w }
+    property var resizeTop: function(h, top) {
+        root.target.height = h
+        root.target.y = top
+    }
     property real minWidth: 200
     property real minHeight: 150
     property real maxWidth: Infinity
@@ -17,7 +23,7 @@ Item {
     function bringToFront() {
         var siblings = root.target.parent.children
         var maxZ = 0
-        for (var i = 0; i < siblings.length; i++) {
+        for (let i = 0; i < siblings.length; i++) {
             if (siblings[i].z > maxZ) maxZ = siblings[i].z
         }
         root.target.z = maxZ + 1
@@ -38,6 +44,7 @@ Item {
 
     // Right edge
     MouseArea {
+        id: rightHandle
         width: 8
         anchors.right: parent.right
         anchors.rightMargin: -4
@@ -50,7 +57,7 @@ Item {
         onPressed: { pressPos = mapToItem(null, mouseX, mouseY); startW = root.target.width }
         onPositionChanged: {
             var pos = mapToItem(null, mouseX, mouseY)
-            root.target.width = Math.round(Math.min(root.maxWidth, Math.max(root.minWidth, startW + pos.x - pressPos.x)))
+            root.resizeRight(Math.round(Math.min(root.maxWidth, Math.max(root.minWidth, startW + pos.x - pressPos.x))))
         }
     }
 
@@ -98,6 +105,7 @@ Item {
 
     // Top edge
     MouseArea {
+        id: topHandle
         height: 8
         anchors.top: parent.top
         anchors.topMargin: -4
@@ -113,10 +121,8 @@ Item {
             var pos = mapToItem(null, mouseX, mouseY)
             var delta = Math.round(pos.y - pressPos.y)
             var newH = startH - delta
-            if (newH >= root.minHeight && newH <= root.maxHeight) {
-                root.target.height = Math.round(newH)
-                root.target.y = Math.round(startY + delta)
-            }
+            const h = Math.round(Math.min(root.maxHeight, Math.max(root.minHeight, newH)))
+            root.resizeTop(h, startY + startH - h)
         }
     }
 

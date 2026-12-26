@@ -4,6 +4,15 @@ import QtQuick.Shapes
 
 Item {
     id: holle
+    required property real cornerRadius
+    required property real windowCornerRadius
+    required property real topGap
+    required property real rightGap
+    // The rounded tip must still reach inside the window.
+    readonly property real tipRadius: Math.max(0, Math.min(cornerRadius, width / 2, height / 2))
+    readonly property real contactDistance: windowCornerRadius + tipRadius
+    readonly property bool intersectsFrame: contactDistance === 0
+        || Math.hypot(Math.max(0, contactDistance - width), Math.max(0, contactDistance - height)) < contactDistance
     z: 34
 
     RoundedRectShape {
@@ -12,7 +21,10 @@ Item {
         anchors.leftMargin: -0.5
         anchors.bottomMargin: -0.5
         z: 7
-        r: windowRect.style.cornerRadius - 1
+        r: holle.cornerRadius
+        bottomLeftRadius: holle.windowCornerRadius
+        topGap: holle.topGap
+        rightGap: holle.rightGap
         fillColor: Qt.rgba(windowRect.windowBgColor.r, windowRect.windowBgColor.g, windowRect.windowBgColor.b, 1 - windowRect.blurOpacity)
         strokeColor: Qt.darker(windowRect.outlineBaseColor, 1.4)
     }
@@ -26,7 +38,10 @@ Item {
             id: holleOutlineShadowShape
             anchors.fill: parent
             anchors.margins: 60
-            r: windowRect.style.cornerRadius - 1
+            r: holle.cornerRadius
+            bottomLeftRadius: holle.windowCornerRadius
+            topGap: holle.topGap
+            rightGap: holle.rightGap
             fillColor: "transparent"
             strokeWidth: 13
             strokeColor:  windowRect.holleShadowColor
@@ -58,7 +73,10 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: -0.5
                 anchors.bottomMargin: -0.5
-                r: windowRect.style.cornerRadius - 1
+                r: holle.cornerRadius
+                bottomLeftRadius: holle.windowCornerRadius
+                topGap: holle.topGap
+                rightGap: holle.rightGap
                 fillGradient: LinearGradient {
                     x1: (hollemaskshadowShape.width+hollemaskshadowShape.height)/2;
                     y1: (hollemaskshadowShape.height-hollemaskshadowShape.width)/2;
@@ -96,7 +114,10 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: -0.5
                 anchors.bottomMargin: -0.5
-                r: windowRect.style.cornerRadius - 1
+                r: holle.cornerRadius
+                bottomLeftRadius: holle.windowCornerRadius
+                topGap: holle.topGap
+                rightGap: holle.rightGap
                 fillColor: "#ffff00" // blue channel is used for masking, so its set to zero for it to work full blue = full trasparency.
                 strokeColor: "#00000000"
             }

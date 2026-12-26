@@ -7,6 +7,7 @@ Button {
     id: root
 
     required property var style
+    property bool dark: false
     property bool textItalic: false
     property string textFontFamily: "Open Sans"
     property int textPixelSize: 14
@@ -15,15 +16,15 @@ Button {
     property alias highlinght: collapseButtonGlow.fillColor
 
     function clamp01(v) { return Math.max(0, Math.min(1, v)) }
-    property color  outlineColor: style.outlineColorLight
-    property color textOutlineColor: style.textOutlineColorLight
-    property color buttonColor: style.buttonColorLight
-    property color textColor: style.textColorLight
+    property color  outlineColor: dark ? style.outlineColorDark : style.outlineColorLight
+    property color textOutlineColor: dark ? style.textOutlineColorDark : style.textOutlineColorLight
+    property color buttonColor: dark ? style.buttonColorDark : style.buttonColorLight
+    property color textColor: dark ? style.textColorDark : style.textColorLight
     property color dropshadowColor: "#000000"
     property real dropshadowStreght: 1
     property int deformation: 3
 
-    property real globalVolume: root.style.globalVolume
+    property real globalVolume: root.style.globalVolume * (dark ? 1.3 : 1)
     flat: true
 
     background: Item {
@@ -45,9 +46,9 @@ Button {
             height: parent.height - 2
             visible: false
             deformation:root.deformation + 5
-            cornerRadius: bodyLayer.cornerRInner
+            cornerRadius: buttonBody.cornerRInner
             fillColor: root.dropshadowColor
-            bodyLayer: bodyLayer
+            bodyLayer: buttonBody
 
             mouseX: root.pressX
             isPressed: root.down
@@ -79,8 +80,8 @@ Button {
             fillColor: "#e454c8"
             width: parent.width+8
             height: parent.height+8
-            cornerRadius:  bodyLayer.cornerRInner + 8
-            bodyLayer: bodyLayer
+            cornerRadius:  buttonBody.cornerRInner + 8
+            bodyLayer: buttonBody
 
             mouseX: root.pressX
 
@@ -195,7 +196,7 @@ Button {
         }
 
         Item {
-            id: bodyLayer
+            id: buttonBody
             width: parent.width
             height: parent.height
             y: root.down ? 2 : 0
@@ -216,8 +217,8 @@ Button {
             Connections {
                 target: root
                 function onDownChanged() {
-                    if (root.down && bodyLayer.width > 0) {
-                        bodyLayer.pressXRatio = root.clamp01(root.buttonMouseX / bodyLayer.width)
+                    if (root.down && buttonBody.width > 0) {
+                        buttonBody.pressXRatio = root.clamp01(root.buttonMouseX / buttonBody.width)
                     }
                 }
             }
@@ -230,7 +231,7 @@ Button {
             ButtonShape {
 
                 anchors.fill: parent
-                cornerRadius: bodyLayer.cornerR
+                cornerRadius: buttonBody.cornerR
                 marginValue: 0
                 deformation:root.deformation
                 fillGradient: LinearGradient {
@@ -242,7 +243,7 @@ Button {
                     GradientStop { position: 0.9; color: root.outlineColor }
                     GradientStop { position: 1.0; color: Qt.darker(root.outlineColor, (1.05 * root.globalVolume)) }
                 }
-                bodyLayer: bodyLayer
+                bodyLayer: buttonBody
                 mouseX: root.pressX
                 isPressed: root.down
                 scale: 2
@@ -255,7 +256,7 @@ Button {
             ButtonShape {
 
                 anchors.fill: parent
-                cornerRadius: bodyLayer.cornerRInner
+                cornerRadius: buttonBody.cornerRInner
                 marginValue: 1
                 deformation:root.deformation
 
@@ -267,7 +268,7 @@ Button {
                     GradientStop { position: 0.0; color: Qt.lighter(root.buttonColor, 1.03 * root.globalVolume) }
                     GradientStop { position: 1.0; color: Qt.darker(root.buttonColor, 1.02 * root.globalVolume) }
                 }
-                bodyLayer: bodyLayer
+                bodyLayer: buttonBody
 
                 mouseX: root.pressX
 

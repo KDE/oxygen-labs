@@ -1,9 +1,13 @@
 <RCC>
     <qresource>
+        <file>DeformationSample.qml</file>
         <file>DragResizable.qml</file>
         <file>Holle.qml</file>
+        <file>HolleJoin.qml</file>
+        <file>MaterialWindow.qml</file>
         <file>OpacityMaskBlue.qml</file>
         <file>RoundedRectShape.qml</file>
+        <file>SampleButtons.qml</file>
         <file>WindowRect.qml</file>
         <file>images/darkWindow.png</file>
         <file>images/image1.png</file>
