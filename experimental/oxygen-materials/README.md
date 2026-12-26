@@ -13,6 +13,26 @@ the artwork. Running the scene leaves your desktop style unchanged.
 
 [![Dark and light Oxygen panels beside the five style sliders, with a reference window behind the light panel](screenshots/overview.png)](screenshots/overview.png)
 
+## The pearl panel and task list
+
+The pearl panel has a full-height [task list](TaskList.qml) in its blurred
+cutout. Hover over a label and it shifts inward by 3 px. A faint patch
+of light or shade behind the text keeps it legible against the blur.
+The selection stays put until you click or use the arrow keys.
+
+One [CollapseButton](qq2Styling/CollapseButton.qml) slides behind the
+labels. It takes 100 ms to move one row and 230 ms to travel from the
+first task to the last. It goes a little past the target, then settles
+back. Click again mid-slide and the button changes course from wherever
+it is. Press near either end of the selected row to see it bend.
+
+The [pearl surface](MotherOfPearl.qml) also reacts to movement. Dragging
+the panel brings out more purple and lime glints while the fine grain
+stays steady. The glints keep their slow rhythm even during a fast drag.
+
+I’m not quite sold on the mother-of-pearl finish yet, and I’m still
+playing with how the list rows look together.
+
 ## Authorship
 
 **Nuno Pinheiro** designed and developed Oxygen Materials. He wrote the
@@ -23,6 +43,11 @@ the artwork. Running the scene leaves your desktop style unchanged.
 Use Qt 6 with Qt Quick, Controls, Shapes and Effects. The scene was tested
 with Qt 6.12. Use a graphics backend that supports shader effects to see
 the masked blur and shadows. The software renderer omits those effects.
+
+The bundled pearl shader includes variants for GLSL 1.20 and GLSL ES 1.00.
+Both use floating-point `mod()` to place the glints. On OpenGL 2.x the
+pearl layer uses an 8-bit texture to avoid requesting an unsupported
+floating-point format.
 
 Open [oxygen-materials.qmlproject](oxygen-materials.qmlproject) in Qt Creator, select a desktop
 Qt 6 kit and run [oxygen-materials.qml](oxygen-materials.qml). Alternatively, from this directory
@@ -69,10 +94,11 @@ the opening.
 4. **Drag a panel across the reference artwork.** Look through the cutout
    while changing Blur Opacity. Try resizing the cutout using its top or
    right edge after trying the animation.
-5. **Move the pearl panel.** Drag it faster to bring out more purple
-   and lime glints. When the panel stops, the shimmer softens and
-   stays strongest near the pointer.
-6. **Overlap two live panels.** Press the exposed part of the lower panel
+5. **Select a task, then click several rows away.** Compare the longer
+   slide with a single step up or down using the arrow keys.
+6. **Move the pointer across the pearl surface.** Watch how the colours
+   shift around it, then drag the panel and let the shimmer settle.
+7. **Overlap two live panels.** Press the exposed part of the lower panel
    to bring it forward. Its cutout now shows the panel behind it.
 
 | Control | What changes |

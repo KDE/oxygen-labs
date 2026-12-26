@@ -169,8 +169,9 @@ Item {
 
         anchors.fill: windowspace
         layer.enabled: true
-        // Keep the translucent material's color and alpha precise until compositing.
-        layer.format: materialLoader.active ? ShaderEffectSource.RGBA16F : ShaderEffectSource.RGBA8
+        // Qt Quick falls back to 8-bit layers on OpenGL 2.x.
+        layer.format: materialLoader.active && (GraphicsInfo.api !== GraphicsInfo.OpenGL || GraphicsInfo.majorVersion >= 3)
+            ? ShaderEffectSource.RGBA16F : ShaderEffectSource.RGBA8
         layer.smooth: true
         // Procedural glints need one texel per physical display pixel.
         readonly property real renderScale: windowRect.style.globalScale * (materialLoader.active ? Screen.devicePixelRatio : 1)

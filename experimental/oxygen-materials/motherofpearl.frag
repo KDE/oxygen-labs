@@ -120,7 +120,9 @@ void main()
     const vec3 lime = vec3(0.76, 1.0, 0.34);
     const vec3 purple = vec3(0.72, 0.43, 1.0);
     for (int i = 0; i < 4; ++i) {
-        vec2 cell = firstCell + vec2(i % 2, i / 2);
+        // GLSL 1.20 and GLSL ES 1.00 lack integer modulo.
+        float fi = float(i);
+        vec2 cell = firstCell + vec2(mod(fi, 2.0), floor(fi * 0.5));
         float tick = shimmerPhase / 6.2831853 + hash(cell);
         vec2 key = cell + vec2(17.7, 31.3) * mod(floor(tick), 12.0);
         float roll = hash(key + 47.2);

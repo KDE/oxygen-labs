@@ -7,7 +7,6 @@ ListView {
     id: tasks
 
     required property MaterialWindow host
-    property CollapseButton hoveredTask
     readonly property int rowHeight: 31
     readonly property real rowRadius: Math.max(0, Math.min(host.holleCornerRadius - anchors.margins, rowHeight / 2, width / 2))
     signal rowPressed()
@@ -41,21 +40,57 @@ ListView {
         ListElement { title: qsTr("Set up new development environment"); tone: 1 }
     }
 
-    delegate: CollapseButton {
-        id: task
+    // Keep one button in list coordinates, behind the labels, even when rows are recycled.
+    CollapseButton {
+        id: selection
 
-        required property int index
-        required property string title
-        required property int tone
-
+        readonly property ItemDelegate selectedRow: tasks.currentItem as ItemDelegate
+        parent: tasks.contentItem
+        visible: tasks.currentIndex >= 0
+        y: tasks.originY + tasks.currentIndex * tasks.rowHeight
         width: tasks.width
         height: tasks.rowHeight
+        focusPolicy: Qt.NoFocus
+        Accessible.ignored: true
+        down: selectedRow?.down ?? false
+        buttonMouseX: selectedRow?.pressX ?? width / 2
+        glowVisible: down
         style: tasks.host.style
         dark: tasks.host.dark
         cornerRadius: tasks.rowRadius
         deformation: 2
         dropshadowColor: tasks.host.holleShadowColor
         dropshadowStreght: dark ? 2 : 1
+        leftInset: 0
+        rightInset: 0
+        topInset: -2
+        bottomInset: -2
+
+        Behavior on y {
+            id: slide
+            // Measure from the current position if a click interrupts the slide.
+            property real rows: 0
+            onTargetValueChanged: rows = Math.abs(targetValue - selection.y) / tasks.rowHeight
+            enabled: tasks.currentIndex >= 0 && selection.y > -tasks.rowHeight
+            NumberAnimation {
+                duration: Math.round(90 + 10 * slide.rows)
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.17
+            }
+        }
+    }
+
+    delegate: ItemDelegate {
+        id: task
+
+        required property int index
+        required property string title
+        required property int tone
+        readonly property real labelOffset: highlighted ? selection.labelOffset : 0
+
+        width: tasks.width
+        height: tasks.rowHeight
+        background: null
         topPadding: 4 + labelOffset
         bottomPadding: 4 - labelOffset
         horizontalPadding: 6
@@ -65,27 +100,8 @@ ListView {
         Behavior on leftPadding {
             NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
         }
-        leftInset: 0
-        rightInset: 0
-        topInset: -2
-        bottomInset: -2
         hoverEnabled: true
-        onHoveredChanged: {
-            if (hovered)
-                tasks.hoveredTask = task
-            else if (tasks.hoveredTask === task)
-                tasks.hoveredTask = null
-        }
         highlighted: ListView.isCurrentItem
-        z: highlighted ? 2 : 1
-        background.opacity: {
-            if (highlighted)
-                return tasks.hoveredTask && tasks.hoveredTask !== task ? 0.75 : 1
-            return down ? 0.75 : hovered ? 0.25 : 0
-        }
-        Behavior on background.opacity {
-            NumberAnimation { duration: 150; easing.type: Easing.InOutQuad }
-        }
         Accessible.role: Accessible.ListItem
         Accessible.name: title
         Accessible.selected: highlighted
@@ -101,11 +117,22 @@ ListView {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: task.title
-                color: task.textColor
-                font.pixelSize: task.textPixelSize
+                color: task.hovered ? (selection.dark ? "white" : "black") : selection.textColor
+                font.pixelSize: selection.textPixelSize
                 renderType: Text.NativeRendering
                 width: Math.min(implicitWidth, task.availableWidth - parent.spacing - dot.width)
                 elide: Text.ElideRight
+
+                Rectangle {
+                    z: -1
+                    visible: task.hovered
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    anchors.leftMargin: -4
+                    anchors.rightMargin: -3
+                    radius: 4
+                    color: selection.dark ? "#30000000" : "#28ffffff"
+                }
             }
             Rectangle {
                 id: dot
@@ -123,8 +150,7 @@ ListView {
                     radius: width / 2
                     color: "transparent"
                     border.color: "#ddffffff"
-                    opacity: task.highlighted ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    visible: task.highlighted
                 }
             }
         }

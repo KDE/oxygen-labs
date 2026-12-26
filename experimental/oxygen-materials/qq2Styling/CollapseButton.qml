@@ -8,11 +8,12 @@ Button {
 
     required property var style
     property bool dark: false
+    property bool glowVisible: hovered
     property bool textItalic: false
     property string textFontFamily: "Open Sans"
     property int textPixelSize: 14
     property bool textBold: false
-    property real buttonMouseX: width * 0.5
+    property real buttonMouseX: pressX
     property alias highlinght: collapseButtonGlow.fillColor
 
     function clamp01(v) { return Math.max(0, Math.min(1, v)) }
@@ -39,10 +40,10 @@ Button {
 
             property real yv: (root.down ? -1 : 1 )
             anchors.fill: parent
-            anchors.topMargin: marginValue + yv + 4 - (root.pressed? 3:-2)
+            anchors.topMargin: marginValue + yv + 4 - (root.down ? 3 : -2)
             anchors.rightMargin:  marginValue
             anchors.leftMargin: marginValue
-            anchors.bottomMargin:  marginValue - yv - 4 - (root.pressed? 3:-2)
+            anchors.bottomMargin:  marginValue - yv - 4 - (root.down ? 3 : -2)
             marginValue: 1 - root.dropshadowStreght/1.3 - yv
             Behavior on yv {
                 NumberAnimation { easing.overshoot: 2; duration: 100; easing.type: Easing.OutBack }
@@ -55,7 +56,7 @@ Button {
             fillColor: root.dropshadowColor
             bodyLayer: buttonBody
 
-            mouseX: root.pressX
+            mouseX: root.buttonMouseX
             isPressed: root.down
             z:22
         }
@@ -66,7 +67,7 @@ Button {
             source: collapseButtonShadowSource
             blurEnabled: true
             blurMax: 35 - root.dropshadowStreght * 6
-            blur: 1 - (root.pressed? 0.5 : 0 )
+            blur: root.down ? 0.5 : 1
             opacity:  root.dropshadowStreght/3 + 0.3
 
         }
@@ -88,7 +89,7 @@ Button {
             cornerRadius:  buttonBody.cornerRInner + 8
             bodyLayer: buttonBody
 
-            mouseX: root.pressX
+            mouseX: root.buttonMouseX
 
             isPressed: root.down
         }
@@ -96,7 +97,7 @@ Button {
 
 
         MultiEffect {
-            opacity: root.hovered? 1 : 0
+            opacity: root.glowVisible ? 1 : 0
             Behavior on opacity{
                 NumberAnimation {}
             }
@@ -140,7 +141,7 @@ Button {
 
             property int anima: Math.random()*3000
             SequentialAnimation {
-                running: (root.hovered && !root.pressed)
+                running: root.glowVisible && !root.down
                 loops:-1
                 NumberAnimation {
                     target: maskGlowbutton
@@ -167,7 +168,7 @@ Button {
                 ShapePath {
                     strokeWidth: 0
                     fillGradient: RadialGradient {
-                        centerX: root.pressX+ maskGlowbutton.width * 0.5 + Math.cos(maskGlowbutton.anima/490) * 90
+                        centerX: root.buttonMouseX + maskGlowbutton.width * 0.5 + Math.cos(maskGlowbutton.anima/490) * 90
                         centerY: maskGlowbutton.height * 0.5 + Math.sin(maskGlowbutton.anima/250) * 90 + 90
                         centerRadius: maskGlowbutton.width* 0.7
                         focalX: centerX
@@ -202,8 +203,6 @@ Button {
 
         Item {
             id: buttonBody
-            // Fade the face and rim as one surface. The glow extends beyond it.
-            layer.enabled: root.background.opacity > 0 && root.background.opacity < 1
             width: parent.width
             height: parent.height
             y: root.down ? 2 : 0
@@ -251,7 +250,7 @@ Button {
                     GradientStop { position: 1.0; color: Qt.darker(root.outlineColor, (1.05 * root.globalVolume)) }
                 }
                 bodyLayer: buttonBody
-                mouseX: root.pressX
+                mouseX: root.buttonMouseX
                 isPressed: root.down
                 scale: 2
             }
@@ -277,7 +276,7 @@ Button {
                 }
                 bodyLayer: buttonBody
 
-                mouseX: root.pressX
+                mouseX: root.buttonMouseX
 
                 isPressed: root.down
                 scale: 2
