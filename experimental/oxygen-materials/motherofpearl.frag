@@ -16,7 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float shimmerPhase;
     float sparkleDensity;
     float sparkleStrength;
-    float motionGrain;
+    float motionSparkle;
 };
 
 float hash(vec2 p)
@@ -102,19 +102,20 @@ void main()
     vec3 pearlLight = vec3(0.96, 0.955, 0.975) + gain * chroma;
     fragColor = mix(fragColor, vec4(clamp(pearlLight, 0.0, 1.0), 1.0), alpha);
 
-    // Reveal more of the same fine grain during motion, without reseeding it every frame.
+    // Keep dithering at one colour step regardless of the panel's speed.
     vec2 texel = floor(gl_FragCoord.xy);
-    float noise = hash(texel) - 0.5;
-    float textureAmount = min(1.0, qt_Opacity / 0.06);
-    float grainContrast = 1.0 / 255.0 + 0.09 * motionGrain * textureAmount;
-    fragColor.rgb = clamp(fragColor.rgb + noise * grainContrast, vec3(0.0), vec3(fragColor.a));
+    float dither = (hash(texel) - 0.5) / 255.0;
+    fragColor.rgb = clamp(fragColor.rgb + dither, vec3(0.0), vec3(fragColor.a));
 
     // One candidate pixel per cell keeps neighboring flashes from merging.
     const float cellSize = 18.0;
     vec2 grainDirection = tangent * sign(vec2(dFdx(pixel.x), dFdy(pixel.y)));
     vec2 firstCell = floor(texel / cellSize - 0.5);
     float proximity = 2.0 * lightIntensity * exp(-4.5 * dot(offset, offset));
-    float chance = sparkleDensity * (4.0 + 25.75 * proximity);
+    // Motion reveals more glints and deepens their colour without speeding up the flip.
+    float chance = sparkleDensity * (4.0 + 25.75 * proximity + 10.0 * motionSparkle);
+    float coreStrength = 0.65 + 0.30 * motionSparkle;
+    float textureAmount = min(1.0, qt_Opacity / 0.06);
     float strength = sparkleStrength * (0.55 + 0.45 * proximity) * textureAmount;
     const vec3 lime = vec3(0.76, 1.0, 0.34);
     const vec3 purple = vec3(0.72, 0.43, 1.0);
@@ -147,7 +148,7 @@ void main()
         // A different peak per glint, stable for the whole color flip.
         float peak = mix(0.45, 1.0, hash(key + 51.8));
         vec3 highlightColor = mix(vec3(1.0), targetHue, 0.40 - 0.34 * core);
-        fragColor = mix(fragColor, vec4(hue, 1.0), 0.65 * glow * core * pulse);
+        fragColor = mix(fragColor, vec4(hue, 1.0), coreStrength * glow * core * pulse);
         fragColor = mix(fragColor, vec4(highlightColor, 1.0), peak * glow * glimmer * fleck);
     }
 }

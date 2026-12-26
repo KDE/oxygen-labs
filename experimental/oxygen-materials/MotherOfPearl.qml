@@ -6,7 +6,7 @@ ShaderEffect {
     required property MaterialWindow panel
     property real textureScale: 3.0
     property real motionStrength: 1.0
-    property real motionGrainStrength: 1.0
+    property real motionSparkleStrength: 1.0
     property real lightRadius: 265
     property real hoverStrength: 0.5
     property real sparkleDensity: 0.032
@@ -32,8 +32,8 @@ ShaderEffect {
     Behavior on trailingPosition {
         PropertyAnimation { duration: 280; easing.type: Easing.OutQuad }
     }
-    readonly property real motionGrain: motionGrainStrength * Math.min(1,
-        Math.hypot(panel.x - trailingPosition.x, panel.y - trailingPosition.y) * panel.style.globalScale / 60)
+    readonly property real motionSparkle: Math.min(1, Math.max(0, motionSparkleStrength)
+        * Math.hypot(panel.x - trailingPosition.x, panel.y - trailingPosition.y) * panel.style.globalScale / 60)
 
     property real shimmerPhase: 0
     NumberAnimation on shimmerPhase {

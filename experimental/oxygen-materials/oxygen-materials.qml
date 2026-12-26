@@ -135,14 +135,24 @@ Window {
 
         MaterialWindow {
             id: secondLightWindow
-            x: 1020
-            y: 10
+            x: 680
+            y: 204
+            width: 1010
+            height: 630
             style: sceneStyle
             cornerRadius: sceneStyle.cornerRadius -12
             sceneContent: sceneLayer
             backgroundItem: background
             blurOpacity: blurOpacitySlider.value
             textureMaterial: MotherOfPearl { panel: secondLightWindow }
+            holleWidth: 300
+            holleCornerRadius: cornerRadius
+            holleHeight: height
+            blurBrightness: 0.53
+            cutoutContent: TaskList {
+                host: secondLightWindow
+                onRowPressed: secondLightWindow.raiseRequested()
+            }
         }
     } // end windowRectScaled
 

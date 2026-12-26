@@ -69,9 +69,9 @@ the opening.
 4. **Drag a panel across the reference artwork.** Look through the cutout
    while changing Blur Opacity. Try resizing the cutout using its top or
    right edge after trying the animation.
-5. **Move the upper light panel.** Drag it faster to reveal more grain.
-   Hold the pointer over the pearl surface to bring out purple and lime
-   glints. Move the pointer away to see the quieter shimmer.
+5. **Move the pearl panel.** Drag it faster to bring out more purple
+   and lime glints. When the panel stops, the shimmer softens and
+   stays strongest near the pointer.
 6. **Overlap two live panels.** Press the exposed part of the lower panel
    to bring it forward. Its cutout now shows the panel behind it.
 

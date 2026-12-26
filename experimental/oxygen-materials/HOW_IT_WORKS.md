@@ -90,7 +90,8 @@ multiplied by Qt's item opacity.
 The upper light panel uses [MotherOfPearl.qml](MotherOfPearl.qml) in
 the texture layer. Its [fragment shader](motherofpearl.frag) keeps the
 shell pattern fixed to the panel. Moving the panel changes the direction
-of the reflections. Faster movement also reveals more fine grain.
+of the reflections. Faster movement reveals more glints and intensifies
+their colour. The fine grain stays at the same contrast.
 
 The pointer acts as a diffuse light. Individual glints change colour over
 nine seconds and catch the light halfway through the change. Each glint

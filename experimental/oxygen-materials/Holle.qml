@@ -9,6 +9,7 @@ Item {
     required property real windowCornerRadius
     required property real topGap
     required property real rightGap
+    readonly property real contentZ: shadowMaskResult.z + 1
     // The rounded tip must still reach inside the window.
     readonly property real tipRadius: Math.max(0, Math.min(cornerRadius, width / 2, height / 2))
     readonly property real contactDistance: windowCornerRadius + tipRadius

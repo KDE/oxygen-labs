@@ -9,6 +9,7 @@
         <file>OpacityMaskBlue.qml</file>
         <file>RoundedRectShape.qml</file>
         <file>SampleButtons.qml</file>
+        <file>TaskList.qml</file>
         <file>WindowBackdrop.qml</file>
         <file>WindowRect.qml</file>
         <file>images/darkWindow.png</file>

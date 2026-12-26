@@ -25,6 +25,9 @@ Item {
     property color holleShadowColor: "black"
     property real holleWidth: 300
     property real holleHeight: 300
+    property alias cutoutContent: cutoutBody.data
+    signal raiseRequested()
+    onRaiseRequested: windowDrag.bringToFront()
     readonly property bool resizingHolle: resizeArea.resizing
     property bool mouseGlowEnabled: true
     property real mouseGlowRadius: 220
@@ -238,6 +241,13 @@ Item {
         x: 0
         width: resizeArea.width
         height: resizeArea.height
+        Item {
+            id: cutoutBody
+            clip: true
+            anchors.fill: parent
+            anchors.topMargin: 2
+            z: holle.contentZ
+        }
     }
     MultiEffect {
         id: glowEffect
@@ -249,6 +259,7 @@ Item {
     }
 
     DragResizable {
+        id: windowDrag
         target: windowRect
         anchors.fill: target
     }

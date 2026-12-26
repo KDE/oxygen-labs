@@ -23,6 +23,11 @@ Button {
     property color dropshadowColor: "#000000"
     property real dropshadowStreght: 1
     property int deformation: 3
+    property real cornerRadius: style.cornerRadius - 4
+    property real labelOffset: down ? 2 : 0
+    Behavior on labelOffset {
+        NumberAnimation { easing.overshoot: 2; duration: 190; easing.type: Easing.OutBack }
+    }
 
     property real globalVolume: root.style.globalVolume * (dark ? 1.3 : 1)
     flat: true
@@ -197,6 +202,8 @@ Button {
 
         Item {
             id: buttonBody
+            // Fade the face and rim as one surface. The glow extends beyond it.
+            layer.enabled: root.background.opacity > 0 && root.background.opacity < 1
             width: parent.width
             height: parent.height
             y: root.down ? 2 : 0
@@ -204,8 +211,8 @@ Button {
                 NumberAnimation { easing.overshoot: 2; duration: 150; easing.type: Easing.OutBack }
             }
 
-            readonly property real cornerR: Math.min(Math.max(0, root.style.cornerRadius - 4), height / 2)
-            readonly property real cornerRInner: Math.min(Math.max(0, root.style.cornerRadius - 5), (height - 2) / 2)
+            readonly property real cornerR: Math.max(0, Math.min(root.cornerRadius, width / 2, height / 2))
+            readonly property real cornerRInner: Math.max(0, cornerR - 1)
             property real pressCurveInset: 4
             property real pressXRatio: 0.5
             property real propagationPressed: 50
@@ -283,12 +290,9 @@ Button {
         Item {
             width: parent.width
             height: parent.height
-            y: root.down ? 1 : -1
+            y: root.labelOffset - 1
             z: 32423432423
             opacity: root.enabled? 1:0.6
-            Behavior on y {
-                NumberAnimation { easing.overshoot: 2; duration: 190; easing.type: Easing.OutBack }
-            }
 
             Text {
                 anchors.fill: parent
