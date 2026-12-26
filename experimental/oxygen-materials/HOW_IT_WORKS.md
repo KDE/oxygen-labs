@@ -77,7 +77,11 @@ corner. The name follows the spelling used in the code.
    arcs that turn outwards where the cutout joins the panel edges. The
    same geometry supplies the outline, shadow and mask.
 4. [OpacityMaskBlue.qml](OpacityMaskBlue.qml) runs the compiled fragment
-   shader. A separate masked pass draws the blurred inset shadow.
+   shader. The [task list](TaskList.qml) uses the backdrop mask to keep
+   scrolling rows inside the curved opening.
+5. The cutout blurs its inset shadow once. With a list present, it draws
+   the same shadow at 55% opacity behind the rows and 45% over them.
+   Empty cutouts draw the shadow once at full opacity.
 
 The [fragment shader](opacitymask.frag) computes
 `a = source alpha × mask alpha × (1 − mask blue)`. Opaque yellow has

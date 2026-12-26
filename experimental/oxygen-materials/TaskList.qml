@@ -8,13 +8,16 @@ ListView {
 
     required property MaterialWindow host
     readonly property int rowHeight: 31
+    readonly property int baseMargin: 6
+    readonly property real radiusExcess: Math.max(0, host.holleCornerRadius - baseMargin - rowHeight / 2)
     readonly property real rowRadius: Math.max(0, Math.min(host.holleCornerRadius - anchors.margins, rowHeight / 2, width / 2))
     signal rowPressed()
     readonly property list<color> dotTop: ["#92cc8e", "#f0d95e", "#df9a61"]
     readonly property list<color> dotBottom: ["#52b9ce", "#df996e", "#c758ba"]
 
     anchors.fill: parent
-    anchors.margins: 6
+    // Keep the same clearance on the diagonal when the button radius reaches its limit.
+    anchors.margins: baseMargin + Math.ceil(radiusExcess * (1 - Math.SQRT1_2))
     visible: width >= 60 && height >= rowHeight
     boundsBehavior: Flickable.StopAtBounds
     currentIndex: -1
@@ -45,9 +48,15 @@ ListView {
         id: selection
 
         readonly property ItemDelegate selectedRow: tasks.currentItem as ItemDelegate
+        property real slideY: tasks.originY + tasks.currentIndex * tasks.rowHeight
+        // Soften the bounce only where the button would leave the list.
+        readonly property real bounceLimit: tasks.baseMargin / 2
+        readonly property real edgeY: Math.max(tasks.originY, Math.min(slideY,
+            tasks.originY + Math.max(tasks.height, tasks.contentHeight) - height))
+
         parent: tasks.contentItem
         visible: tasks.currentIndex >= 0
-        y: tasks.originY + tasks.currentIndex * tasks.rowHeight
+        y: edgeY + bounceLimit * Math.tanh((slideY - edgeY) / bounceLimit)
         width: tasks.width
         height: tasks.rowHeight
         focusPolicy: Qt.NoFocus
@@ -66,12 +75,12 @@ ListView {
         topInset: -2
         bottomInset: -2
 
-        Behavior on y {
+        Behavior on slideY {
             id: slide
             // Measure from the current position if a click interrupts the slide.
             property real rows: 0
             onTargetValueChanged: rows = Math.abs(targetValue - selection.y) / tasks.rowHeight
-            enabled: tasks.currentIndex >= 0 && selection.y > -tasks.rowHeight
+            enabled: tasks.currentIndex >= 0 && selection.slideY > -tasks.rowHeight
             NumberAnimation {
                 duration: (16*4 + 8 * slide.rows)
                 easing.bezierCurve: [0.35,-0.0188,0.34,1.04,0.76,1.05,0.8,1.05,0.92,0.988,0.95,0.994,0.98,0.991,0.97,0.997,1,1]

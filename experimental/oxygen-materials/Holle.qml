@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -9,7 +11,12 @@ Item {
     required property real windowCornerRadius
     required property real topGap
     required property real rightGap
-    readonly property real contentZ: shadowMaskResult.z + 1
+    property alias cutoutContent: cutoutBody.data
+    readonly property int maskPadding: 60
+    // Keep the layer alive when resizing temporarily hides the list.
+    readonly property bool hasContent: cutoutBody.children.length > 0
+    readonly property real shadowOverContent: hasContent ? 0.45 : 0
+
     // The rounded tip must still reach inside the window.
     readonly property real tipRadius: Math.max(0, Math.min(cornerRadius, width / 2, height / 2))
     readonly property real contactDistance: windowCornerRadius + tipRadius
@@ -39,7 +46,7 @@ Item {
         RoundedRectShape {
             id: holleOutlineShadowShape
             anchors.fill: parent
-            anchors.margins: 60
+            anchors.margins: holle.maskPadding
             r: holle.cornerRadius
             bottomLeftRadius: holle.windowCornerRadius
             topGap: holle.topGap
@@ -69,7 +76,7 @@ Item {
         layer.enabled: true
         Item {
             anchors.fill: parent
-            anchors.margins: 60
+            anchors.margins: holle.maskPadding
             RoundedRectShape {
                 id: hollemaskshadowShape
                 anchors.fill: parent
@@ -100,7 +107,7 @@ Item {
         anchors.fill: mirrorSource
         source: holleOutlineShadowBlur
         maskSource: hollemaskshadow
-        opacity: 1
+        opacity: 1 - holle.shadowOverContent
     }
     
     Item {
@@ -111,7 +118,7 @@ Item {
         layer.enabled: true
         Item {
             anchors.fill: parent
-            anchors.margins: 60
+            anchors.margins: holle.maskPadding
             RoundedRectShape {
                 anchors.fill: parent
                 anchors.leftMargin: -0.5
@@ -129,7 +136,7 @@ Item {
     WindowBackdrop {
         id: mirrorSource
         anchors.fill: parent
-        anchors.margins: -60
+        anchors.margins: -holle.maskPadding
         panel: holle.panel
         desktop: holle.panel.sceneContent
         sceneScale: holle.panel.style.globalScale
@@ -164,5 +171,35 @@ Item {
         source: maskingblurCapture
         maskSource: hollemask
         opacity: holle.panel.blurOpacity
+    }
+
+    // Keep the content layer and the backdrop mask in the same padded coordinates.
+    Item {
+        id: contentLayer
+        anchors.fill: hollemask
+        z: shadowMaskResult.z + 1
+        layer.enabled: holle.hasContent
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: hollemask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+
+        Item {
+            id: cutoutBody
+            anchors.fill: parent
+            anchors.margins: holle.maskPadding
+            anchors.topMargin: anchors.margins + 2
+        }
+    }
+
+    // Share the existing blur and mask across both sides of the content.
+    OpacityMaskBlue {
+        z: contentLayer.z + 1
+        anchors.fill: mirrorSource
+        source: holleOutlineShadowBlur
+        maskSource: hollemaskshadow
+        opacity: holle.shadowOverContent
     }
 }
