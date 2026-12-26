@@ -21,7 +21,7 @@ of light or shade behind the text keeps it legible against the blur.
 The selection stays put until you click or use the arrow keys.
 
 One [CollapseButton](qq2Styling/CollapseButton.qml) slides behind the
-labels. It takes 100 ms to move one row and 230 ms to travel from the
+labels. It takes 72 ms to move one row and 176 ms to travel from the
 first task to the last. It goes a little past the target, then settles
 back. Click again mid-slide and the button changes course from wherever
 it is. Press near either end of the selected row to see it bend.

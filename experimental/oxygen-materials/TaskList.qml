@@ -73,9 +73,8 @@ ListView {
             onTargetValueChanged: rows = Math.abs(targetValue - selection.y) / tasks.rowHeight
             enabled: tasks.currentIndex >= 0 && selection.y > -tasks.rowHeight
             NumberAnimation {
-                duration: Math.round(90 + 10 * slide.rows)
-                easing.type: Easing.OutBack
-                easing.overshoot: 1.17
+                duration: (16*4 + 8 * slide.rows)
+                easing.bezierCurve: [0.35,-0.0188,0.34,1.04,0.76,1.05,0.8,1.05,0.92,0.988,0.95,0.994,0.98,0.991,0.97,0.997,1,1]
             }
         }
     }
